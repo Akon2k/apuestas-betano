@@ -7,7 +7,7 @@
  let state=null,opening=null,manualTicket=null,imported=null,saving=false,voidTicket=null;
  const feeds=new Map();
  const dbPromise=new Promise((resolve,reject)=>{
-  if(!window.indexedDB){reject(new Error('Este navegador no permite guardar la cartera.'));return;}
+  if(!window.indexedDB){reject(new Error('Este navegador no permite guardar la cartera. Prueba en una ventana normal o restaura una copia.'));return;}
   const request=indexedDB.open('betano-simulation:'+new URL('./',location.href).pathname,1);
   request.onupgradeneeded=()=>request.result.createObjectStore('wallet');
   request.onsuccess=()=>resolve(request.result);
@@ -27,12 +27,13 @@
  function showError(id,message){byId(id).textContent=message;byId(id).hidden=!message;}
  function labels(ticket){const teams=ticket.event.split(' - ',2);return {'1':teams[0]||'Participante 1','X':'Empate','2':teams[1]||'Participante 2'};}
  function options(select,ticket,voidOption=false){
-  select.replaceChildren();for(const side of Object.keys(ticket.probabilities)){const option=node('option',labels(ticket)[side]);option.value=side;select.append(option);}
+  select.replaceChildren();for(const side of ['1','X','2'].filter(side=>Object.hasOwn(ticket.probabilities,side))){const option=node('option',labels(ticket)[side]);option.value=side;select.append(option);}
   if(voidOption){const option=node('option','Mercado anulado · devolver importe');option.value='void';select.append(option);}
  }
+ function ticketStatus(ticket){if(!ticket.settlement)return 'Pendiente';if(ticket.settlement.actual_selection==='void')return 'Anulada';return ticket.selection===ticket.settlement.actual_selection?'Acertada':'Fallada';}
  function simulationOptions(select,analysis,rows,recommended){
   select.replaceChildren();const names=labels(analysis);
-  for(const side of Object.keys(analysis.probabilities)){
+  for(const side of ['1','X','2'].filter(side=>Object.hasOwn(analysis.probabilities,side))){
    const row=rows.find(r=>r.event_id===analysis.event_id&&r.selection===side),price=row?Number(row.odds):NaN;
    const text=names[side]+(Number.isFinite(price)?' · '+price.toFixed(2):'')+(side===recommended?' · recomendada':'');
    const option=node('option',text);option.value=side;select.append(option);
@@ -41,12 +42,13 @@
  function render(){
   if(!state)return;
   const s=E.summary(state);byId('wallet-available').textContent=money(s.available);byId('wallet-reserved').textContent=money(s.reserved);byId('wallet-profit').textContent=money(s.net_profit);
-  byId('wallet-today').textContent='Resultado confirmado hoy: '+money(s.today_profit)+' · '+(s.pending===1?'1 pendiente':s.pending+' pendientes')+'. La referencia diaria no es una ganancia prometida.';
+  const pendingLabel=s.pending===1?'1 pendiente':s.pending+' pendientes';
+  byId('wallet-today').textContent=state.tickets.length===0?'Hoy no hay simulaciones registradas. Puedes dejar días sin apostar.':'Resultado confirmado hoy: '+money(s.today_profit)+' · '+pendingLabel+'.';
   byId('wallet-empty').hidden=state.tickets.length>0;
   const journal=byId('wallet-journal');journal.replaceChildren();
   for(const ticket of state.tickets.slice(-200).reverse()){
    const row=node('article',undefined,'wallet-entry'),heading=node('div',undefined,'wallet-entry-heading');
-   heading.append(node('strong',ticket.event),node('span',ticket.settlement?(ticket.settlement.actual_selection==='void'?'Anulada':ticket.selection===ticket.settlement.actual_selection?'Acertada':'Fallada'):'Pendiente','simulation-label'));
+   heading.append(node('strong',ticket.event),node('span',ticketStatus(ticket),'simulation-label'));
    row.append(heading,node('p',ticket.pick+' · cuota '+ticket.odds.toFixed(2)+' · importe '+money(ticket.stake)),node('p',ticket.basis+' · '+(sportCatalog[ticket.sport]?.name||ticket.sport)+' · '+ticket.market,'nota-suave'),node('p','Registrada '+date(ticket.recorded_utc,true)+' · inicio '+date(ticket.start_utc)+' (Chile)','nota-suave'));
    if(ticket.settlement){
     if(ticket.settlement.confirmation_type==='user'){
@@ -62,7 +64,7 @@
    }
    journal.append(row);
   }
-  byId('wallet-metrics').textContent=s.settled+' confirmadas · '+s.pending+' pendientes · aciertos '+(s.scored?percent(s.wins/s.scored):'sin muestra')+' · mayor caída realizada '+money(s.max_drawdown)+' ('+percent(s.max_drawdown_percent)+') · '+s.days_without_bets+' '+(s.days_without_bets===1?'día sin registros':'días sin registros')+'. El listado muestra hasta 200 registros recientes; las métricas y la copia incluyen todos.';
+  byId('wallet-metrics').textContent=s.scored+' con resultado · '+s.pending+' pendientes · '+(s.voided||0)+' anuladas · aciertos '+(s.scored?percent(s.wins/s.scored):'sin muestra')+' · mayor caída realizada '+money(s.max_drawdown)+' ('+percent(s.max_drawdown_percent)+') · '+s.days_without_bets+' '+(s.days_without_bets===1?'día sin registros':'días sin registros')+'. El listado muestra hasta 200 registros recientes; las métricas y la copia incluyen todos.';
   const comparison=byId('wallet-comparison');comparison.replaceChildren();
   if(!s.comparison.length)comparison.append(node('p','La comparación aparecerá cuando haya resultados confirmados.','nota-suave'));
   for(const group of s.comparison)comparison.append(node('p',`${group.basis} · ${group.version} · ${group.origin==='automatic'?'automática':'manual'} · ${group.count} registros · Brier ${group.brier.toFixed(4)} / mercado ${group.market_brier.toFixed(4)}.`));
@@ -88,11 +90,13 @@
    const side=byId('simulation-side').value,selected=snapshot(opening.analysis,opening.rows,side),raw=byId('simulation-stake').value,stake=Number(raw);
    byId('simulation-warning').hidden=!opening.recommended||side===opening.recommended;
    byId('simulation-evidence').textContent=selected.basis+' · '+percent(selected.probabilities[selected.selection])+' estimado · cuota '+selected.odds.toFixed(2)+' · captura '+date(selected.observed_utc,true);
-   byId('simulation-return').textContent=raw===''?'Introduce un importe para ver el resultado posible.':!Number.isSafeInteger(stake)||stake<1?'El importe debe ser un número entero mayor que cero.':stake>E.summary(state).available?'El importe no puede superar el saldo disponible ('+money(E.summary(state).available)+').':'Si acierta: ganancia '+money(Math.round(stake*selected.odds)-stake)+'. Si falla: pérdida '+money(stake)+'.';
+   const available=E.summary(state).available;byId('simulation-return').textContent=raw===''||!Number.isSafeInteger(stake)||stake<1?'Introduce un importe entero para ver el resultado posible.':stake>available?'Máximo disponible: '+money(available)+'.':'Si acierta: ganancia '+money(Math.round(stake*selected.odds)-stake)+'. Si falla: pérdida '+money(stake)+'.';
   }catch(error){showError('simulation-error',error.message);}
  }
  async function open(analysis,rows){
   try{await refreshPrivate();if(!state)throw new Error('La cartera no está disponible.');const available=E.summary(state).available;if(available<1)throw new Error('No queda saldo ficticio disponible. Anula una simulación pendiente en Cartera o restaura una copia.');
+   const existing=state.tickets.find(t=>t.sport===analysis.sport&&t.event_id===analysis.event_id&&t.start_utc===rows[0]?.start_utc);
+   if(existing)throw new Error('Este partido ya tiene una simulación registrada ('+ticketStatus(existing)+').');
    const recommended=analysis.pick_selection||analysis.winner_selection||'1';opening={analysis:structuredClone(analysis),rows:structuredClone(rows),recommended};
    byId('simulation-form').reset();showError('simulation-error','');byId('simulation-warning').hidden=true;byId('simulation-event').textContent=analysis.event+' · '+date(analysis.start_utc)+' (Chile)';simulationOptions(byId('simulation-side'),analysis,opening.rows,recommended);
    byId('simulation-side').value=recommended;byId('simulation-stake').max=available;
@@ -156,7 +160,7 @@
  };
  byId('wallet-import-cancel').onclick=()=>{imported=null;byId('wallet-import-dialog').close();};
  byId('wallet-import-confirm').onclick=async()=>{try{if(!imported)return;await transaction(()=>E.validate(imported),true);imported=null;byId('wallet-import-dialog').close();showError('wallet-error','');}catch(error){showError('wallet-error',error.message);}};
- window.Wallet={open,consume,balance:()=>state?E.summary(state).available:null,refresh:async()=>{const ok=await refreshPrivate();if(ok)await refreshResults();}};
+ window.Wallet={open,consume,balance:()=>state?E.summary(state).available:null,eventStatus:eventId=>{if(!state)return null;const ticket=state.tickets.find(t=>t.event_id===eventId);return ticket?ticketStatus(ticket):null;},refresh:async()=>{const ok=await refreshPrivate();if(ok)await refreshResults();}};
  window.addEventListener('focus',refreshPrivate);
  refreshPrivate();
  const requestedView=new URL(location.href).searchParams.get('view');

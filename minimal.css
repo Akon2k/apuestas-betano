@@ -212,7 +212,10 @@ summary {
   color: var(--suave);
 }
 
-body[data-view="wallet"] .panel-control, body[data-view="wallet"] .panel-deportes {
+body[data-view="wallet"] .panel-control, body[data-view="wallet"] .panel-deportes,
+body[data-view="history"] .panel-control, body[data-view="history"] .panel-deportes,
+body[data-view="results"] .panel-control, body[data-view="results"] .panel-deportes,
+body[data-view="status"] .panel-control, body[data-view="status"] .panel-deportes {
   display: none;
 }
 
@@ -220,7 +223,7 @@ p {
   text-wrap: pretty;
 }
 
-#simulation-dialog, #simulation-result-dialog, #wallet-import-dialog {
+#simulation-dialog, #simulation-result-dialog, #wallet-import-dialog, #wallet-void-dialog {
   max-width: 600px;
 }
 
@@ -576,6 +579,13 @@ tr.probability-high td:first-child {
   opacity: 0.65;
 }
 
+.row-action.simulation-action.is-simulated {
+  background: transparent;
+  border-color: var(--borde);
+  color: var(--suave);
+  font-weight: 600;
+}
+
 .data-help {
   border-top: 1px solid var(--borde);
   margin-top: 28px;
@@ -649,6 +659,12 @@ footer {
   color: var(--texto);
 }
 
+.link-action.active {
+  color: var(--texto);
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+}
+
 .wallet-warning {
   margin: 8px 0px;
   padding: 8px 10px;
@@ -699,13 +715,21 @@ input[type="checkbox"] {
 
 /* Capa de evidencia: ficha de análisis, historial y fuentes */
 .source {
-  display: inline-block;
-  margin: 8px 0px 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 0px;
   font-size: 13px;
   font-weight: 600;
   color: var(--verde-texto);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+#mobile-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .hint {
@@ -910,6 +934,10 @@ input[type="checkbox"] {
   white-space: normal;
 }
 
+.history-more-row {
+  margin: 4px 0px 8px;
+}
+
 .history-archive {
   max-width: 560px;
   margin: 12px 0px 4px;
@@ -1021,6 +1049,26 @@ dialog {
   max-width: 75ch;
 }
 
+.evaluation-help {
+  max-width: 75ch;
+  margin: 8px 0px 4px;
+  font-size: 13px;
+}
+
+.evaluation-help summary {
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 10px 0px 4px;
+  color: var(--texto-secundario);
+}
+
+.evaluation-help p {
+  margin: 4px 0px 8px;
+  color: var(--suave);
+  line-height: 1.6;
+}
+
 .evaluation-panel .tablewrap, #view-results .tablewrap, #view-status .tablewrap {
   overflow-x: auto;
 }
@@ -1086,16 +1134,21 @@ dialog {
   }
 
   #page-title {
-    font-size: 18px;
+    font-size: 20px;
     line-height: 1.25;
     white-space: nowrap;
+  }
+
+  h3 {
+    font-size: 18px;
   }
 
   .topbar {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
     margin-bottom: 8px;
   }
 
@@ -1109,7 +1162,7 @@ dialog {
 
   .header-actions button {
     min-height: 44px;
-    padding: 6px 7px;
+    padding: 6px 5px;
     font-size: 12px;
     white-space: nowrap;
   }
@@ -1199,6 +1252,7 @@ dialog {
   }
 
   .search-toolbar {
+    position: relative;
     gap: 6px;
     margin-bottom: 8px;
   }
@@ -1219,6 +1273,7 @@ dialog {
   }
 
   .filter-options {
+    position: static;
     margin-left: 0px;
   }
 
@@ -1228,8 +1283,10 @@ dialog {
   }
 
   .filter-popover {
-    left: 0px;
-    right: auto;
+    left: auto;
+    right: 0px;
+    top: calc(100% + 6px);
+    width: min(310px, calc(100vw - 36px));
   }
 
   #download {
@@ -1342,6 +1399,19 @@ dialog {
 
   #view-matches tr.probability-high {
     padding: 16px 12px;
+  }
+
+  .probabilities {
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    gap: 6px;
+  }
+
+  .probabilities > div {
+    padding: 8px 6px;
+  }
+
+  .history-chart text {
+    font-size: 20px;
   }
 
   .evaluation-controls {

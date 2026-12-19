@@ -9,7 +9,7 @@
     <h1 id="page-title">Fútbol · cuotas</h1>
   </div>
   <div class="header-actions">
-    <button id="theme-toggle" class="secondary" type="button" aria-label="Cambiar tema">Tema oscuro</button>
+    <button id="theme-toggle" class="secondary" type="button">Tema oscuro</button>
 
     <button id="refresh" class="primario">Actualizar datos</button>
   </div>
@@ -131,7 +131,7 @@
     <div><span>Reservado en pendientes</span><strong id="wallet-reserved">—</strong></div>
     <div><span>Ganancia neta realizada</span><strong id="wallet-profit">—</strong></div>
   </div>
-  <p id="wallet-reference" class="nota-suave">Capital inicial: $10.000 · Referencia diaria: $3.000 (no exige apostar cada día).</p>
+  <p id="wallet-reference" class="nota-suave">Capital inicial: $10.000 · Referencia diaria: $3.000, no una ganancia prometida; no exige apostar cada día.</p>
   <p id="wallet-today" class="nota-suave"></p>
   <div class="wallet-journal-heading"><h3>Registro de simulaciones</h3><div class="wallet-tools"><button id="wallet-export" class="secondary" type="button">Descargar copia</button><button id="wallet-import-open" class="secondary" type="button">Restaurar copia</button><input id="wallet-import" aria-label="Seleccionar copia de cartera" class="visually-hidden" type="file" accept="application/json,.json" tabindex="-1"></div></div>
   <p id="wallet-empty" class="wallet-empty">Todavía no hay simulaciones. En Partidos, elige un encuentro vigente y pulsa Simular. Tú defines el importe.</p>
@@ -164,6 +164,7 @@
   <label for="history-event" class="history-list-label">Partidos con historial</label>
   <select id="history-event" size="8" aria-describedby="history-count"></select>
   <p id="history-count" class="nota-suave"></p>
+  <div class="toolbar history-more-row"><button id="history-more" type="button" class="secondary" hidden>Ver más</button></div>
   <details id="history-archive" class="history-archive">
     <summary>Ver todo el archivo de capturas</summary>
     <label for="history-archive-select">Archivo completo</label>
@@ -198,6 +199,10 @@
   <details class="evaluation-panel" id="evaluation-panel">
     <summary>Evaluación por liga y modelo</summary>
     <p class="nota-suave">Muestra confirmada por liga y versión del modelo. Solo aparecen ligas con resultados confirmados; una muestra limitada es descriptiva y no prueba una ventaja.</p>
+    <details class="evaluation-help">
+      <summary>Cómo leer la evaluación</summary>
+      <p>Brier mide el error de calibración de las probabilidades: menor es mejor (0 es perfecto y 0.25 equivale a azar en un partido parejo). «Brier mercado» usa las cuotas del mismo momento como referencia. Diferencia positiva significa que el modelo queda por encima (peor) que el mercado; negativa, por debajo (mejor). Una muestra «Limitada» es descriptiva y no prueba una ventaja sostenida.</p>
+    </details>
     <div class="evaluation-controls">
       <label>Confirmación<select id="evaluation-origin"><option value="automatic">Automática</option><option value="manual">Manual</option><option value="all">Automática y manual</option></select></label>
       <label>Liga o torneo<select id="evaluation-league"><option value="all">Todas las ligas</option></select></label>

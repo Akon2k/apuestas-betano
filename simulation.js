@@ -100,7 +100,7 @@
   const calendarNumber=value=>{const [y,m,d]=day(value).split('-').map(Number);return Date.UTC(y,m-1,d)/86400000;};
   const days=Math.max(1,calendarNumber(now)-calendarNumber(state.created_utc)+1);
   return {available:balance(state),reserved,equity:balance(state)+reserved,net_profit:net,today_profit:completed.filter(t=>day(t.settlement.confirmed_utc)===day(now)).reduce((n,t)=>n+profit(t),0),
-   pending:pending.length,settled:completed.length,scored:scored.length,wins:scored.filter(t=>t.selection===t.settlement.actual_selection).length,
+   pending:pending.length,settled:completed.length,scored:scored.length,voided:completed.length-scored.length,wins:scored.filter(t=>t.selection===t.settlement.actual_selection).length,
    max_drawdown:maxDrawdown,max_drawdown_percent:maxDrawdownPercent,days_without_bets:Math.max(0,days-new Set(state.tickets.map(t=>day(t.recorded_utc))).size),comparison:byOrigin};
  }
  return {create,register,settle,voidPending,validate,summary,payout,day,sourceValid};

@@ -62,7 +62,7 @@ function historyChart(target,eventId,market){
 window.renderOddsHistory=function(content,a){const section=element('section',null,'insight-box');section.append(element('h3','Historial de cuotas'));const market=rows.find(r=>r.event_id===a.event_id)?.market;historyChart(section,a.event_id,market);content.append(section);};
 
 // Historial: lista corta con búsqueda y archivo completo plegado.
-let historyOptions=[],selectedHistory='',archiveBuilt=false;
+let historyOptions=[],selectedHistory='',archiveBuilt=false,historyLimit=8;
 function buildHistoryOptions(){
  const history=window.insightsData.history||{},tracking=window.insightsData.tracking||{};
  const names=new Map([...analyses,...(tracking.records||[])].map(a=>[a.event_id,a.event]));
@@ -82,19 +82,23 @@ function buildHistoryOptions(){
 }
 function buildArchive(){
  if(archiveBuilt)return;
+ const search=($('history-search').value||'').trim().toLocaleLowerCase('es'),items=search?historyOptions.filter(o=>o.normalized.includes(search)):historyOptions;
  const select=$('history-archive-select'),fragment=document.createDocumentFragment();
- for(const option of historyOptions){const item=element('option',option.label);item.value=option.value;fragment.append(item);}
+ for(const option of items){const item=element('option',option.label);item.value=option.value;fragment.append(item);}
  select.replaceChildren(fragment);archiveBuilt=true;
  if([...select.options].some(o=>o.value===selectedHistory))select.value=selectedHistory;
 }
 function renderHistoryList(){
  const search=($('history-search').value||'').trim().toLocaleLowerCase('es');
  const matched=search?historyOptions.filter(o=>o.normalized.includes(search)):historyOptions;
- const shown=matched.slice(0,8);
- if(!shown.some(o=>o.value===selectedHistory))selectedHistory=shown[0]?.value||'';
+ let shown=matched.slice(0,historyLimit);
+ const chosen=matched.find(o=>o.value===selectedHistory);
+ if(chosen&&!shown.includes(chosen))shown=[chosen,...shown.slice(0,Math.max(0,historyLimit-1))];
+ if(!chosen)selectedHistory=shown[0]?.value||'';
  const select=$('history-event');select.replaceChildren();
  for(const option of shown){const item=element('option',option.label);item.value=option.value;select.append(item);}
  if(shown.some(o=>o.value===selectedHistory))select.value=selectedHistory;
+ const more=$('history-more');if(more)more.hidden=matched.length<=shown.length;
  const summary=search?`Mostrando ${shown.length} de ${matched.length} coincidencias entre ${historyOptions.length} eventos con historial.`:`Mostrando ${shown.length} de ${historyOptions.length} eventos con historial.`;
  $('history-count').textContent=historyOptions.length?summary+' Escribe arriba para buscar entre todos.':'No hay eventos con capturas históricas en esta disciplina.';
  $('history-archive').hidden=!historyOptions.length;
@@ -108,7 +112,7 @@ window.renderHistorySelection=function(){
 window.renderInsights=function(data){
  window.insightsData={history:data.history||{},tracking:data.tracking||{records:[],summary:{}},sport_status:data.sport_status||[]};
  historyOptions=buildHistoryOptions();archiveBuilt=false;$('history-archive-select').replaceChildren();
- if(!historyOptions.length){selectedHistory='';$('history-search').value='';resultsLimit=defaultResultsLimit();evaluationLimit=10;}
+ if(!historyOptions.length){selectedHistory='';historyLimit=8;$('history-search').value='';resultsLimit=defaultResultsLimit();evaluationLimit=10;}
  else if(!historyOptions.some(o=>o.value===selectedHistory)){
   const current=analyses.find(a=>historyOptions.some(o=>o.eventId===a.event_id));
   selectedHistory=current?historyOptions.find(o=>o.eventId===current.event_id).value:historyOptions[0].value;
@@ -118,10 +122,11 @@ window.renderInsights=function(data){
  renderTracking();renderStatuses();
 };
 document.addEventListener('DOMContentLoaded',()=>{
- $('history-search').addEventListener('input',renderHistoryList);
+ $('history-search').addEventListener('input',()=>{historyLimit=8;archiveBuilt=false;$('history-archive-select').replaceChildren();renderHistoryList();if($('history-archive').open)buildArchive();});
  $('history-event').addEventListener('change',()=>{selectedHistory=$('history-event').value;renderHistorySelection();});
- $('history-archive').addEventListener('toggle',()=>{if($('history-archive').open)buildArchive();});
- $('history-archive-select').addEventListener('change',()=>{selectedHistory=$('history-archive-select').value;$('history-search').value='';renderHistoryList();});
+ $('history-more').addEventListener('click',()=>{historyLimit+=8;renderHistoryList();});
+ $('history-archive').addEventListener('toggle',()=>{if($('history-archive').open){archiveBuilt=false;buildArchive();}});
+ $('history-archive-select').addEventListener('change',()=>{selectedHistory=$('history-archive-select').value;$('history-search').value='';historyLimit=8;archiveBuilt=false;renderHistoryList();if($('history-archive').open)buildArchive();});
 });
 
 const defaultResultsLimit=()=>window.matchMedia('(max-width: 640px)').matches?10:25;
@@ -148,9 +153,9 @@ function renderTracking(){
  const total=counts.all||records.length;
  const more=$('results-more');more.hidden=filtered.length<=shown.length;
  if(!filtered.length)$('results-count').textContent='Sin registros para este filtro.';
- else if(filter==='confirmed')$('results-count').textContent=`Mostrando ${shown.length} de ${filtered.length} confirmadas · ${counts.confirmed} confirmadas en total.`;
- else if(filter==='pending')$('results-count').textContent=`Mostrando ${shown.length} de ${filtered.length} pendientes cargados · ${counts.pending} pendientes en total (se listan los más próximos).`;
- else $('results-count').textContent=`Mostrando ${shown.length} de ${filtered.length} registros cargados · ${total} en total (${counts.confirmed} confirmadas y ${counts.pending} pendientes).`;
+ else if(filter==='confirmed')$('results-count').textContent=`Se muestran ${shown.length} de ${filtered.length} confirmadas cargadas · ${counts.confirmed} confirmadas en total.`;
+ else if(filter==='pending')$('results-count').textContent=`Se muestran ${shown.length} de ${filtered.length} pendientes cargados (los más próximos) · ${counts.pending} pendientes en total.`;
+ else $('results-count').textContent=`Se muestran ${shown.length} de ${filtered.length} registros recientes cargados · ${total} en total (${counts.confirmed} confirmadas y ${counts.pending} pendientes).`;
  renderLeagueEvaluation();
 }
 function renderStatuses(){
