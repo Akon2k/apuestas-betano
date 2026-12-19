@@ -29,19 +29,34 @@ function render(){
  else if($('sort').value!=='analysis')visible.sort((a,b)=>{const x=Date.parse(a.start_utc),y=Date.parse(b.start_utc);if(!Number.isFinite(x))return Number.isFinite(y)?1:0;if(!Number.isFinite(y))return -1;return ($('sort').value==='date-desc'?-1:1)*(x-y);});
  const body=$('matches');body.replaceChildren();
  for(const a of visible){
-  const group=groups.get(a.event_id);if(!group)continue;const first=group[0];const tr=element('tr');if(a.probability>=.5){tr.classList.add('probability-high');}
+  const group=groups.get(a.event_id);if(!group)continue;const first=group[0];const tr=element('tr');const highlight=a.probability>=.65;if(highlight){tr.classList.add('probability-high');}
   const name=element('td');name.title=first.market;name.append(element('span',a.event,'match-name'),element('small',competition(a),'subline competition'));tr.append(name);
   const start=element('td');const time=element('time',date(a.start_utc));time.dateTime=a.start_utc;start.append(time);if(a.expired)start.append(element('small','Ya iniciado','subline'));tr.append(start);
-  const odds=element('td');const oddsList=element('div',null,'odds');for(const side of sides()){const r=group.find(r=>r.selection===side);const pill=element('span',null,'odd');pill.append(element('small',side),document.createTextNode(r?Number(r.odds).toFixed(2):'—'));oddsList.append(pill);}odds.append(oddsList);tr.append(odds);
-  const favorite=element('td');favorite.append(element('span',a.winner,'match-name'),element('small',percent(a.probability),'subline'));tr.append(favorite);
-  const advice=element('td');advice.append(element('span',shortAdvice(a),a.status==='value'?'positive':null),element('small',labelBasis(a),'subline'));if(a.status==='value')advice.append(element('small',`Cuota ${a.pick_odds.toFixed(2)} · VE ${percent(a.expected_value)}`,'subline'));tr.append(advice);
-  const action=element('td');const button=element('button',a.historical||a.statistics?.available?(activeSport==='tennis'?'Analizar jugadores':'Analizar equipos'):'Ver disponibilidad','row-action');button.onclick=()=>openAnalysis(a.event_id);action.append(button);
-  const simulate=element('button','Simular','row-action simulation-action');simulate.type='button';simulate.disabled=a.stale||a.expired||a.virtual;simulate.title=simulate.disabled?'Requiere un partido futuro y cuotas vigentes.':'Registrar con saldo ficticio';simulate.onclick=()=>window.Wallet.open(a,group);action.append(simulate);
-  tr.append(action);for(const [i,cell] of [...tr.children].entries()){cell.dataset.label=['Partido','Inicio · Chile','Cuotas','Más probable','Selección','Análisis'][i];cell.setAttribute('role','cell');}tr.setAttribute('role','row');body.append(tr);
+  const odds=element('td');const oddsList=element('div',null,'odds');for(const side of sides()){const r=group.find(r=>r.selection===side);const price=r?Number(r.odds).toFixed(2):'—';const pill=element('span',null,'odd');pill.setAttribute('aria-label',`Cuota ${side}: ${price}`);const label=element('small',side);label.setAttribute('aria-hidden','true');pill.append(label,document.createTextNode(price));oddsList.append(pill);}odds.append(oddsList);tr.append(odds);
+  const favorite=element('td');favorite.append(element('span',a.winner,'match-name'),element('small',percent(a.probability)+(highlight?' · ≥ 65 %':''),'subline'));tr.append(favorite);
+  const advice=element('td');advice.append(element('span',shortAdvice(a),a.status==='value'?'positive':null),element('small',labelBasis(a),'subline'));if(a.status==='value')advice.append(element('small',`Cuota ${a.pick_odds.toFixed(2)} · valor esperado ${percent(a.expected_value)}`,'subline'));tr.append(advice);
+  const action=element('td');const actions=element('div',null,'row-actions');
+  const button=element('button',a.historical||a.statistics?.available?(activeSport==='tennis'?'Analizar jugadores':'Analizar equipos'):'Ver disponibilidad','row-action analysis-action');button.type='button';button.onclick=()=>openAnalysis(a.event_id);actions.append(button);
+  const simulate=element('button','Simular','row-action simulation-action');simulate.type='button';const blocked=a.stale||a.expired||a.virtual;simulate.dataset.blocked=String(blocked);simulate.dataset.blockedTitle=a.virtual?'Evento virtual o esports: fuera del análisis deportivo real.':blocked?'Requiere un partido futuro y cuotas vigentes.':'Registrar con saldo ficticio';simulate.disabled=blocked;simulate.title=simulate.dataset.blockedTitle;simulate.onclick=()=>window.Wallet.open(a,group);actions.append(simulate);action.append(actions);tr.append(action);
+  for(const [i,cell] of [...tr.children].entries()){cell.dataset.label=['Partido','Inicio · Chile','Cuotas','Más probable','Recomendación','Acciones'][i];cell.setAttribute('role','cell');}tr.setAttribute('role','row');body.append(tr);
  }
- if(!body.children.length){const tr=element('tr');const td=element('td',!sportCatalog[activeSport].supported?'Esta categoría está en el catálogo. Su captura aún no está adaptada; consulta Abrir en Betano.':rows.length?'No hay partidos con estos filtros.':$('day').value==='today'||$('day').value==='today-tomorrow'?'No hay partidos de hoy o mañana sin comenzar en la captura. Actualiza los datos o selecciona Todos los capturados.':'Todavía no hay cuotas. Pulsa Actualizar datos.','empty');td.colSpan=6;tr.append(td);for(const [i,cell] of [...tr.children].entries()){cell.dataset.label=['Partido','Inicio · Chile','Cuotas','Más probable','Selección','Análisis'][i];cell.setAttribute('role','cell');}tr.setAttribute('role','row');body.append(tr);}
- $('match-count').textContent=`${visible.length} partidos visibles · análisis y fuentes disponibles en cada fila.`;
+ if(!body.children.length){
+  const tr=element('tr'),td=element('td',!sportCatalog[activeSport].supported?'Esta categoría está en el catálogo. Su captura aún no está adaptada; consulta Abrir en Betano.':rows.length?'No hay partidos con estos filtros.':$('day').value==='today'||$('day').value==='today-tomorrow'?'No hay partidos de hoy o mañana sin comenzar en la captura. Actualiza los datos o selecciona Todos los capturados.':'Todavía no hay cuotas. Pulsa Actualizar datos.','empty');
+  td.colSpan=6;
+  if(rows.length&&sportCatalog[activeSport].supported){const clear=element('button','Limpiar búsqueda y filtros','secondary');clear.type='button';clear.onclick=()=>{$('search').value='';$('filter').value='real';$('sort').value='probability-desc';render();};td.append(document.createElement('br'),clear);}
+  tr.append(td);tr.setAttribute('role','row');body.append(tr);
+ }
+ $('match-count').textContent=visible.length?`${visible.length} ${visible.length===1?'partido visible':'partidos visibles'} · análisis y fuentes disponibles en cada fila.`:'Sin partidos visibles con los filtros actuales.';
+ const observed=rows.map(r=>Date.parse(r.observed_utc)).filter(Number.isFinite),newest=observed.length?Math.max(...observed):NaN;
+ $('stale-note').hidden=!(rows.length>0&&(!Number.isFinite(newest)||Date.now()-newest>1800000||newest>Date.now()||analyses.some(a=>a.stale)));
+ syncSimulateState();
 }
+function syncSimulateState(){
+ const balance=window.Wallet?.balance?.(),noBalance=balance!==null&&balance!==undefined&&balance<1;
+ $('no-balance-note').hidden=!noBalance;
+ for(const button of document.querySelectorAll('.simulation-action')){const blocked=button.dataset.blocked==='true';button.disabled=blocked||noBalance;button.title=blocked?(button.dataset.blockedTitle||'Requiere un partido futuro y cuotas vigentes.'):noBalance?'Sin saldo ficticio disponible. Anula una simulación pendiente en Cartera.':'Registrar con saldo ficticio';}
+}
+window.addEventListener('walletchange',syncSimulateState);
 function profileCard(name,profile){
  const card=element('section',null,'team-card');card.append(element('h3',name));const recent=profile.recent;
  const form=element('div',null,'form');form.setAttribute('aria-label','Últimos resultados, el más reciente al final');for(const match of profile.last_matches){const mark=element('span',match.result,match.result);mark.title=`${match.date} · ${match.opponent} · ${match.goals_for}-${match.goals_against}`;form.append(mark);}card.append(form,element('small','Últimos cinco de liga · reciente a la derecha · V victoria, E empate, D derrota'));
@@ -118,7 +133,7 @@ function renderAnalysis(){
 }
 const comboOpen=new Set();
 function renderCombos(){
- const container=$('combo-cards');container.replaceChildren();$('combo-status').textContent=combos.length?`${combos.length} opciones · ordenadas por probabilidad conjunta estimada.`:'No hay suficientes selecciones vigentes para ese rango. Actualiza los datos o ajusta los límites.';
+ const container=$('combo-cards');container.replaceChildren();$('combo-status').classList.remove('error');$('combo-status').textContent=combos.length?`${combos.length} opciones · ordenadas por probabilidad conjunta estimada.`:'No hay suficientes selecciones vigentes para ese rango. Actualiza los datos o ajusta los límites.';
  for(const [i,combo] of combos.entries()){
   const card=element('article',null,'combo-card');card.append(element('span',`Opción ${i+1} · ${combo.legs.length} partidos`,'badge'),element('p',`× ${combo.factor.toFixed(3)}`,'factor'));
   const probability=element('div',null,'combo-probability');probability.append(element('span','PROBABILIDAD CONJUNTA ESTIMADA','combo-probability-label'),element('strong',percent(combo.probability),'combo-probability-value'),element('small','Aproximación bajo independencia · no es garantía'));card.append(probability);
@@ -148,18 +163,38 @@ async function load(){
   if(staticMode){$('refresh').disabled=false;$('refresh').textContent='Cargar publicación';}
   $('load-error').hidden=true;window.Wallet?.consume(data,activeSport);
   const next=JSON.stringify([rows,analyses,combos,available,data.history,data.tracking,data.sport_status]);if(next!==signature){render();renderCombos();window.renderInsights(data);if($('team-dialog').open)renderAnalysis();signature=next;}
- }catch{if(requestedSport!==activeSport||requestedDay!==$('day').value)return;$('status').textContent=staticMode?'No se pudo cargar la publicación. Revisa la conexión y vuelve a intentarlo.':'No se pudo conectar al panel. Vuelve a abrir Abrir Betano.';$('status').classList.add('error');$('load-error').textContent=$('status').textContent;$('load-error').hidden=false;refreshState={running:false};renderActivity();}
+ }catch{if(requestedSport!==activeSport||requestedDay!==$('day').value)return;$('status').textContent=staticMode?'No se pudo cargar la publicación. Revisa la conexión y vuelve a intentarlo.':'No se pudo conectar al panel. Vuelve a abrir el panel desde el acceso de Betano.';$('status').classList.add('error');$('load-error').textContent=$('status').textContent;$('load-error').hidden=false;refreshState={running:false};renderActivity();}
 }
 async function post(path){const response=await fetch(path,{method:'POST',headers:{'X-Panel-Token':token}});if(!response.ok)throw new Error();await load();}
 $('refresh').onclick=async()=>{if(staticMode){window.clearStaticData();if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();}await load();return;}$('refresh').disabled=true;try{await post('/api/refresh?sport='+activeSport);}catch{$('status').textContent='No se pudo iniciar la actualización.';$('refresh').disabled=false;}};
-$('combo-build').onclick=async()=>{const minimum=Number($('combo-min').value),maximum=Number($('combo-max').value);if(!Number.isFinite(minimum)||!Number.isFinite(maximum)||minimum<1.5||maximum<minimum||maximum>10){$('combo-status').textContent='El mínimo debe ser al menos 1,50; el máximo debe ser mayor o igual al mínimo y hasta 10.';return;}comboQuery='?'+new URLSearchParams({combo_min:minimum,combo_max:maximum,combo_leg:$('combo-leg').value,combo_legs:$('combo-legs').value});$('combo-build').disabled=true;await load();$('combo-build').disabled=false;};
-window.selectView=function(name){
- for(const tab of document.querySelectorAll('[data-tab]')){const active=tab.dataset.tab===name;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));$('view-'+tab.dataset.tab).hidden=!active;}
- document.body.dataset.view=name;$('page-title').textContent=name==='wallet'?'ApuestasBetano':sportNames[activeSport]+' · cuotas';
- const url=new URL(location.href);url.searchParams.set('view',name);history.replaceState(null,'',url);
+$('combo-build').onclick=async()=>{const minimum=Number($('combo-min').value),maximum=Number($('combo-max').value);if(!Number.isFinite(minimum)||!Number.isFinite(maximum)||minimum<1.5||maximum<minimum||maximum>10){$('combo-status').textContent='El mínimo debe ser al menos 1.50; el máximo debe ser mayor o igual al mínimo y hasta 10.';$('combo-status').classList.add('error');return;}comboQuery='?'+new URLSearchParams({combo_min:minimum,combo_max:maximum,combo_leg:$('combo-leg').value,combo_legs:$('combo-legs').value});$('combo-build').disabled=true;await load();$('combo-build').disabled=false;};
+let currentView='matches',viewInitialized=false,statusReturn='matches';
+const mainViews=['matches','wallet','history','results','combos'];
+function applyView(name){
+ if(!mainViews.includes(name)&&name!=='status')return;
+ const activeTab=name==='status'?statusReturn:name;
+ for(const tab of document.querySelectorAll('.tabs [data-tab]')){const active=tab.dataset.tab===activeTab;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));}
+ for(const name2 of mainViews)$('view-'+name2).hidden=name2!==name;
+ $('view-status').hidden=name!=='status';
+ for(const button of document.querySelectorAll('button[data-tab="status"]')){const active=name==='status';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));}
+ document.body.dataset.view=name;
+ $('page-title').textContent=name==='wallet'?'ApuestasBetano':name==='status'?sportNames[activeSport]+' · estado de capturas':sportNames[activeSport]+' · cuotas';
+ currentView=name;
+}
+window.selectView=function(name,options={}){
+ if(!mainViews.includes(name)&&name!=='status')return;
+ const historyMode=options.push===false?'none':'auto';
+ if(name===currentView&&!options.initial&&historyMode!=='none')return;
+ if(historyMode==='none'&&name===currentView&&viewInitialized)return;
+ if(name==='status'&&currentView!=='status')statusReturn=currentView;
+ applyView(name);
+ const url=new URL(location.href);url.searchParams.set('view',name);
+ if(viewInitialized&&historyMode!=='none'&&!options.initial)history.pushState({view:name},'',url);else history.replaceState({view:name},'',url);
  if(name==='wallet')window.Wallet?.refresh();
 };
+window.addEventListener('popstate',()=>{const requestedView=new URL(location.href).searchParams.get('view');window.selectView(mainViews.includes(requestedView)||requestedView==='status'?requestedView:'matches',{push:false});});
 for(const button of document.querySelectorAll('[data-tab]'))button.onclick=()=>window.selectView(button.dataset.tab);
+$('status-back').onclick=()=>window.selectView(statusReturn);
 $('close-analysis').onclick=()=>$('team-dialog').close();$('team-dialog').addEventListener('click',event=>{if(event.target===$('team-dialog')){const rect=$('team-dialog').getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)$('team-dialog').close();}});
 function sportLabels(){
  const info=sportCatalog[activeSport];$('sport-select').value=activeSport;$('sport-source').href=info.url;$('mobile-source').href=info.url;$('catalog-status').textContent=info.supported?'Captura de mercado principal · cobertura de la página cargada':'Catálogo: mercado aún no adaptado';
@@ -190,3 +225,4 @@ $('day').onchange=()=>{rows=[];analyses=[];combos=[];available={};refreshState={
 $('download').addEventListener('click',event=>{if(!staticMode)return;event.preventDefault();const fields=['event','competition','start_utc','market','selection','odds','observed_utc'];const csv=[fields,...rows.map(r=>fields.map(k=>r[k]||''))].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=element('a');a.href=url;a.download='cuotas-'+activeSport+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);$('sort').addEventListener('change',render);sportLabels();load();setInterval(load,staticMode?60000:5000);setInterval(renderActivity,1000);
 const themeBtn=$('theme-toggle');if(themeBtn){const isDark=()=>document.documentElement.getAttribute('data-tema')==='oscuro'||(!document.documentElement.getAttribute('data-tema')&&window.matchMedia('(prefers-color-scheme: dark)').matches);const updateTheme=()=>{themeBtn.textContent=isDark()?'Tema claro':'Tema oscuro';};themeBtn.onclick=()=>{const next=isDark()?'claro':'oscuro';document.documentElement.setAttribute('data-tema',next);localStorage.setItem('betano_tema',next);updateTheme();};updateTheme();}
+applyView('matches');viewInitialized=true;history.replaceState({view:'matches'},'',location.href);

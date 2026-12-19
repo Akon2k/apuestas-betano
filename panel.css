@@ -23,75 +23,38 @@
 }
 
 [data-tema="oscuro"] {
-  --borde: #334155;
+  --borde: #35473c;
   --texto: #f1f5f9;
   --texto-secundario: #cbd5e1;
-  --suave: #94a3b8;
-  --verde: #059669;
-  --verde-hover: #047857;
-  --verde-texto: #34d399;
-  --rojo: #ef4444;
-  --fondo: #0f172a;
-  --tarjeta: #1e293b;
-  --tarjeta-secundaria: #182234;
-  --boton-fondo: #1e293b;
-  --boton-borde: #334155;
-  --boton-texto: #34d399;
-  --boton-hover: #28374d;
-  --boton-hover-borde: #475569;
+  --suave: #a4b6ab;
+  --verde: #047857;
+  --verde-hover: #065f46;
+  --verde-texto: #6ee7b7;
+  --rojo: #f87171;
+  --fondo: #101815;
+  --tarjeta: #101815;
+  --tarjeta-secundaria: #19241f;
+  --boton-fondo: #101815;
+  --boton-borde: #496053;
+  --boton-texto: #b7ccbf;
+  --boton-hover: #23352a;
+  --boton-hover-borde: #5b7a69;
   --pestana-activa-fondo: #064e3b;
-  --pestana-activa-borde: #059669;
+  --pestana-activa-borde: #496053;
   --pestana-activa-texto: #6ee7b7;
   --chip-cuenta-fondo: #064e3b;
   --chip-cuenta-texto: #6ee7b7;
   --alerta-accion-fondo: #451a03;
   --alerta-accion-borde: #78350f;
   --alerta-accion-texto: #fde68a;
-  --input-fondo: #0f172a;
+  --input-fondo: #101815;
   --odd-texto: #f1f5f9;
-  --fila-destacada: #2c2010;
-  --fila-hover: #28374d;
-  --sombra: 0 1px 3px rgba(0, 0, 0, .4);
-  --sombra-md: 0 4px 6px -1px rgba(0, 0, 0, .5);
+  --fila-destacada: #282515;
+  --fila-hover: #1b2a21;
+  --sombra: none;
+  --sombra-md: 0 4px 6px -1px rgba(0, 0, 0, .5), 0 2px 4px -1px rgba(0, 0, 0, .3);
   --modal-overlay: rgba(0, 0, 0, .75);
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) {
-    --borde: #334155;
-    --texto: #f1f5f9;
-    --texto-secundario: #cbd5e1;
-    --suave: #94a3b8;
-    --verde: #059669;
-    --verde-hover: #047857;
-    --verde-texto: #34d399;
-    --rojo: #ef4444;
-    --fondo: #0f172a;
-    --tarjeta: #1e293b;
-    --tarjeta-secundaria: #182234;
-    --boton-fondo: #1e293b;
-    --boton-borde: #334155;
-    --boton-texto: #34d399;
-    --boton-hover: #28374d;
-    --boton-hover-borde: #475569;
-    --pestana-activa-fondo: #064e3b;
-    --pestana-activa-borde: #059669;
-    --pestana-activa-texto: #6ee7b7;
-    --chip-cuenta-fondo: #064e3b;
-    --chip-cuenta-texto: #6ee7b7;
-    --alerta-accion-fondo: #451a03;
-    --alerta-accion-borde: #78350f;
-    --alerta-accion-texto: #fde68a;
-    --input-fondo: #0f172a;
-    --odd-texto: #f1f5f9;
-    --fila-destacada: #2c2010;
-    --fila-hover: #28374d;
-    --sombra: 0 1px 3px rgba(0, 0, 0, .4);
-    --sombra-md: 0 4px 6px -1px rgba(0, 0, 0, .5);
-    --modal-overlay: rgba(0, 0, 0, .75);
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -477,9 +440,9 @@ tr.probability-high {
 }
 
 .combo-card .factor {
-  color: var(--verde-texto);
-  font-size: 30px;
-  font-weight: 800;
+  color: var(--texto);
+  font-size: 22px;
+  font-weight: 650;
   margin: 8px 0px 4px;
   font-variant-numeric: tabular-nums;
 }
@@ -498,19 +461,19 @@ tr.probability-high {
 
 .combo-probability-label {
   display: block;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.9px;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0px;
+  text-transform: none;
   color: var(--suave);
 }
 
 .combo-probability-value {
   display: block;
-  color: var(--verde-texto);
-  font-size: 34px;
-  line-height: 1.1;
-  font-weight: 800;
+  color: var(--texto);
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 650;
   margin: 2px 0px 4px;
   font-variant-numeric: tabular-nums;
 }
@@ -599,7 +562,7 @@ tr.probability-high {
 .history-legend > div, .history-legend-box {
   padding: 12px 16px;
   background: var(--tarjeta-secundaria);
-  border-left: 4px solid var(--verde);
+  border: 1px solid var(--borde);
   border-radius: 8px;
   display: flex;
   flex-direction: column;

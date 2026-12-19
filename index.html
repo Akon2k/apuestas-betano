@@ -41,6 +41,7 @@
         <option value="upcoming">Próximos partidos capturados</option>
         <option value="all">Todos los capturados</option>
       </select>
+      <button id="capture-status-link" type="button" class="link-action" data-tab="status" aria-pressed="false">Estado de capturas</button>
     </div>
     <div class="metrics">
       <span><b id="count">—</b> partidos</span>
@@ -68,8 +69,11 @@
 </nav>
 
 <section id="view-matches" class="view">
-  <div class="toolbar">
-    <input type="search" id="search" aria-label="Buscar partido" placeholder="Buscar equipo, torneo o país…">
+  <p id="stale-note" class="upcoming-notice" role="status" hidden>Captura antigua: las cuotas tienen más de 30 minutos. Pulsa Actualizar datos para renovarlas; mientras tanto Simular permanece deshabilitado.</p>
+  <p id="no-balance-note" class="upcoming-notice" role="status" hidden>Saldo ficticio disponible: $0. Para simular otro partido, anula una simulación pendiente en Cartera.</p>
+  <div class="toolbar search-toolbar">
+    <label for="search" class="search-label">Buscar</label>
+    <input type="search" id="search" placeholder="Buscar equipo, torneo o país…">
 <details class="filter-options"><summary>Filtros</summary><div class="filter-popover">    <label for="filter">Mostrar</label><select id="filter" aria-label="Filtrar análisis">
       <option value="real">Partidos reales</option>
       <option value="historical">Con estadísticas</option>
@@ -93,20 +97,24 @@
     </div>
     <div class="aviso-item probability-legend">
       <span class="punto-ambar" aria-hidden="true"></span>
-      <span><b>Fondo ámbar:</b> Favorito con ≥ 50 % de probabilidad estimada (no garantiza victoria).</span>
+      <span><b>Fondo ámbar:</b> favorito con ≥ 65 % de probabilidad estimada (no garantiza victoria). Se indica además como «≥ 65 %» junto a la probabilidad.</span>
+    </div>
+    <div class="aviso-item">
+      <span><b>Valor esperado (VE):</b> probabilidad estimada × cuota − 1. «Solo cuotas» indica que no hay historial suficiente y se muestra el favorito del mercado.</span>
     </div>
   </details>
 
   <div class="tablewrap">
     <table>
+      <caption class="visually-hidden">Partidos con cuotas, probabilidad, recomendación y acciones de simulación</caption>
       <thead>
         <tr>
           <th>PARTIDO / CAMPEONATO</th>
           <th>INICIO · CHILE</th>
           <th id="odds-title">CUOTAS · 1 / X / 2</th>
           <th>MÁS PROBABLE</th>
-          <th>SELECCIÓN</th>
-          <th>ANÁLISIS</th>
+          <th>RECOMENDACIÓN</th>
+          <th>ACCIONES</th>
         </tr>
       </thead>
       <tbody id="matches"></tbody>
@@ -116,28 +124,28 @@
 </section>
 
 <section id="view-wallet" class="view" hidden aria-labelledby="wallet-title">
-  <div class="wallet-heading"><div><h2 id="wallet-title">Cartera simulada</h2><p class="nota-suave">Un saldo ficticio para los cuatro deportes. No coloca apuestas reales.</p></div><span class="simulation-label">Simulación · CLP</span></div>
+  <div class="wallet-heading"><div><h2 id="wallet-title">Cartera simulada</h2><p class="nota-suave">Un saldo ficticio para los cuatro deportes; no coloca apuestas reales.</p></div><span class="simulation-label">Simulación · CLP</span></div>
   <p id="wallet-error" class="wallet-error" role="alert" hidden></p>
-  <div class="wallet-balances" aria-label="Estado de la cartera">
+  <div class="wallet-balances" aria-label="Estado de la cartera" aria-live="polite">
     <div><span>Disponible</span><strong id="wallet-available">—</strong></div>
     <div><span>Reservado en pendientes</span><strong id="wallet-reserved">—</strong></div>
     <div><span>Ganancia neta realizada</span><strong id="wallet-profit">—</strong></div>
   </div>
-  <p id="wallet-reference" class="nota-suave">Capital inicial: $10.000 · Referencia diaria: $3.000. No exige apostar cada día.</p>
+  <p id="wallet-reference" class="nota-suave">Capital inicial: $10.000 · Referencia diaria: $3.000 (no exige apostar cada día).</p>
   <p id="wallet-today" class="nota-suave"></p>
   <div class="wallet-journal-heading"><h3>Registro de simulaciones</h3><div class="wallet-tools"><button id="wallet-export" class="secondary" type="button">Descargar copia</button><button id="wallet-import-open" class="secondary" type="button">Restaurar copia</button><input id="wallet-import" aria-label="Seleccionar copia de cartera" class="visually-hidden" type="file" accept="application/json,.json" tabindex="-1"></div></div>
   <p id="wallet-empty" class="wallet-empty">Todavía no hay simulaciones. En Partidos, elige un encuentro vigente y pulsa Simular. Tú defines el importe.</p>
   <div id="wallet-journal" class="wallet-journal"></div>
   <details class="wallet-evaluation"><summary>Evaluación y límites de la muestra</summary><p id="wallet-metrics"></p><div id="wallet-comparison"></div><p class="nota-suave">Brier compara el vector de probabilidades con el resultado; menor es mejor. Se separan confirmaciones automáticas y manuales. Una muestra pequeña o una racha positiva no demuestra una ventaja sostenida.</p></details>
-  <details class="wallet-help"><summary>Cómo se guarda y confirma</summary><p>El registro es privado y se guarda en este navegador y esta dirección web. No se sincroniza entre equipos ni se publica. Descarga una copia antes de borrar datos del navegador o cambiar de dirección.</p><p>El importe queda reservado al registrar. La ganancia se cuenta al confirmar el resultado. Una anulación devuelve el importe sin ganancia. Cuotas, probabilidades e importes originales no se editan.</p><p>Se buscan confirmaciones verificadas al cargar cada deporte. Si falta cobertura, puedes confirmar después del inicio indicando una fuente y comprobando que terminó. Esta simulación usa resultados deportivos; no reproduce las reglas de liquidación de Betano.</p></details>
+  <details class="wallet-help"><summary>Cómo se guarda y confirma</summary><p>El registro es privado y se guarda en este navegador y esta dirección web; tampoco se sincroniza entre equipos ni se publica. Descarga una copia antes de borrar datos del navegador o cambiar de dirección.</p><p>El importe queda reservado al registrar. La ganancia se cuenta al confirmar el resultado. Una anulación devuelve el importe sin ganancia. Cuotas, probabilidades e importes originales no se editan.</p><p>Se buscan confirmaciones verificadas al cargar cada deporte. Si falta cobertura, puedes confirmar después del inicio indicando una fuente y comprobando que terminó. Esta simulación usa resultados deportivos; no reproduce las reglas de liquidación de Betano.</p></details>
 </section>
 <section id="view-combos" class="view" hidden>
   <h2>Combinadas de cuotas bajas</h2>
-  <p class="nota-suave">Una cuota baja no garantiza el resultado. Si falla una selección, pierde la combinada.</p>
+  <p class="nota-suave">El factor es la cuota combinada (producto de las cuotas). Una cuota baja no garantiza el resultado: si falla una selección, pierde la combinada.</p>
   <div class="toolbar combo-controls">
     <label>Factor mínimo<input id="combo-min" type="number" min="1.5" max="10" step="0.05" value="1.50"></label>
     <label>Factor máximo<input id="combo-max" type="number" min="1.5" max="10" step="0.05" value="2.00"></label>
-    <label>Cuota por selección<select id="combo-leg"><option value="1.25">Hasta 1,25</option><option value="1.35">Hasta 1,35</option><option value="1.45" selected>Hasta 1,45</option><option value="1.60">Hasta 1,60</option></select></label>
+    <label>Cuota por selección<select id="combo-leg"><option value="1.25">Hasta 1.25</option><option value="1.35">Hasta 1.35</option><option value="1.45" selected>Hasta 1.45</option><option value="1.60">Hasta 1.60</option></select></label>
     <label>Máximo de partidos<select id="combo-legs"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option></select></label>
     <button id="combo-build" class="primario">Buscar opciones</button>
   </div>
@@ -148,57 +156,71 @@
 
 <section id="view-history" class="view" hidden>
   <h2>Historial de cuotas</h2>
-  <p class="nota-suave">Capturas conservadas en SQLite local. Cada punto representa una observación.</p>
-  <label for="history-event"><b>Selecciona partido y mercado:</b></label>
-  <select id="history-event" aria-label="Partido del historial"></select>
+  <p class="nota-suave">Capturas guardadas en este equipo; cada punto representa una observación. Hasta 60 puntos por evento dentro de 90 días.</p>
+  <div class="history-controls">
+    <label for="history-search">Buscar partido o mercado</label>
+    <input type="search" id="history-search" placeholder="Equipo, torneo o mercado…" autocomplete="off">
+  </div>
+  <label for="history-event" class="history-list-label">Partidos con historial</label>
+  <select id="history-event" size="8" aria-describedby="history-count"></select>
+  <p id="history-count" class="nota-suave"></p>
+  <details id="history-archive" class="history-archive">
+    <summary>Ver todo el archivo de capturas</summary>
+    <label for="history-archive-select">Archivo completo</label>
+    <select id="history-archive-select"></select>
+  </details>
   <div id="history-content"></div>
 </section>
 
 <section id="view-results" class="view" hidden>
   <h2>Seguimiento de selecciones</h2>
-  <p class="nota-suave">Se guarda la primera selección válida antes del inicio. Confirmación sujeta a fuentes verificadas.</p>
+  <p class="nota-suave">Se guarda la primera selección válida antes del inicio del partido. La confirmación depende de fuentes verificadas.</p>
   <p id="results-summary" class="status-barra"></p>
   <div id="results-evaluation"></div>
-
-  <section class="tarjeta evaluation-panel">
-    <h3>Evaluación por liga y modelo</h3>
-    <div class="toolbar">
-      <label for="evaluation-origin">Confirmación</label>
-      <select id="evaluation-origin"><option value="automatic">Automática</option><option value="manual">Manual</option><option value="all">Automática y manual</option></select>
-      <label for="evaluation-league">Liga o torneo</label>
-      <select id="evaluation-league"><option value="all">Todas las ligas</option></select>
-      <label for="evaluation-model">Modelo</label>
-      <select id="evaluation-model"><option value="all">Todos los modelos</option></select>
-    </div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>LIGA / TORNEO</th><th>MODELO / VERSIÓN</th><th>CONFIRMADOS</th><th>PENDIENTES</th><th>ACIERTOS</th><th>INTERVALO 95 %</th><th>BRIER</th><th>BRIER MERCADO</th><th>DIFERENCIA</th><th>MUESTRA</th></tr></thead>
-        <tbody id="league-evaluation-rows"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <div class="toolbar">
-    <label for="results-filter">Ver:</label>
+  <div class="toolbar results-toolbar">
+    <label for="results-filter">Ver</label>
     <select id="results-filter" aria-label="Filtrar resultados">
       <option value="all">Todas las selecciones</option>
       <option value="confirmed">Confirmadas</option>
       <option value="pending">Pendientes</option>
     </select>
   </div>
+  <p id="results-count" class="nota-suave" role="status"></p>
   <div class="tablewrap">
     <table>
+      <caption class="visually-hidden">Selecciones registradas y su resultado</caption>
       <thead><tr><th>PARTIDO</th><th>INICIO · CHILE</th><th>SELECCIÓN / CUOTA</th><th>BASE</th><th>REGISTRADA · CHILE</th><th>RESULTADO</th></tr></thead>
       <tbody id="results-rows"></tbody>
     </table>
   </div>
+  <div class="toolbar results-more-row"><button id="results-more" type="button" class="secondary" hidden>Ver más</button></div>
+
+  <details class="evaluation-panel" id="evaluation-panel">
+    <summary>Evaluación por liga y modelo</summary>
+    <p class="nota-suave">Muestra confirmada por liga y versión del modelo. Solo aparecen ligas con resultados confirmados; una muestra limitada es descriptiva y no prueba una ventaja.</p>
+    <div class="evaluation-controls">
+      <label>Confirmación<select id="evaluation-origin"><option value="automatic">Automática</option><option value="manual">Manual</option><option value="all">Automática y manual</option></select></label>
+      <label>Liga o torneo<select id="evaluation-league"><option value="all">Todas las ligas</option></select></label>
+      <label>Modelo<select id="evaluation-model"><option value="all">Todos los modelos</option></select></label>
+    </div>
+    <p id="evaluation-count" class="nota-suave"></p>
+    <div class="tablewrap">
+      <table>
+        <caption class="visually-hidden">Evaluación por liga y modelo</caption>
+        <thead><tr><th>Liga o torneo</th><th>Modelo / versión</th><th>Confirmados</th><th>Pendientes</th><th>Aciertos</th><th>Intervalo 95 %</th><th>Brier</th><th>Brier mercado</th><th>Diferencia</th><th>Muestra</th></tr></thead>
+        <tbody id="league-evaluation-rows"></tbody>
+      </table>
+    </div>
+    <div class="toolbar evaluation-more-row"><button id="evaluation-more" type="button" class="secondary" hidden>Mostrar más</button></div>
+  </details>
 </section>
 
 <section id="view-status" class="view" hidden>
-  <h2>Estado de capturas por disciplina</h2>
+  <div class="view-heading"><h2>Estado de capturas por disciplina</h2><button id="status-back" type="button" class="secondary">Volver</button></div>
   <p class="nota-suave">Fecha real de captura, último intento y estado de actualización de cada deporte.</p>
   <div class="tablewrap">
     <table>
+      <caption class="visually-hidden">Estado de capturas por disciplina</caption>
       <thead><tr><th>DISCIPLINA</th><th>ESTADO</th><th>EVENTOS</th><th>CAPTURA · CHILE</th><th>ÚLTIMO INTENTO · CHILE</th><th>DETALLE</th></tr></thead>
       <tbody id="status-rows"></tbody>
     </table>
@@ -212,27 +234,34 @@
 </main>
 
 <dialog id="simulation-dialog" aria-labelledby="simulation-title">
-  <form id="simulation-form">
+  <form id="simulation-form" novalidate>
     <div class="dialog-head"><div><h2 id="simulation-title">Registrar simulación</h2><p id="simulation-event" class="nota-suave"></p></div><button id="simulation-cancel" class="secondary" type="button">Cerrar</button></div>
-    <label for="simulation-side">Selección individual</label><select id="simulation-side" required></select>
+    <label for="simulation-side">Selección individual</label><select id="simulation-side" required aria-describedby="simulation-warning"></select>
+    <p id="simulation-warning" class="wallet-warning" role="status" hidden>Estás simulando el lado contrario a la recomendación de esta fila.</p>
     <p id="simulation-evidence" class="nota-suave"></p>
-    <label for="simulation-stake">Importe ficticio · pesos chilenos</label><input id="simulation-stake" type="number" inputmode="numeric" min="1" step="1" required autocomplete="off" aria-describedby="simulation-balance simulation-return">
+    <label for="simulation-stake">Importe ficticio · pesos chilenos</label><input id="simulation-stake" type="number" inputmode="numeric" min="1" step="1" required autocomplete="off" aria-describedby="simulation-balance simulation-return simulation-warning simulation-error">
     <p id="simulation-balance" class="nota-suave"></p><p id="simulation-return" class="nota-suave">Introduce un importe para ver el resultado posible.</p>
     <p id="simulation-error" class="wallet-error" role="alert" hidden></p><button id="simulation-submit" class="primario" type="submit">Registrar con saldo ficticio</button>
   </form>
 </dialog>
 <dialog id="simulation-result-dialog" aria-labelledby="simulation-result-title">
-  <form id="simulation-result-form">
+  <form id="simulation-result-form" novalidate>
     <h2 id="simulation-result-title">Confirmar resultado simulado</h2><p id="simulation-result-event" class="nota-suave"></p>
     <label for="simulation-result-side">Resultado final del mercado</label><select id="simulation-result-side" required></select>
-    <label for="simulation-result-source">Fuente del resultado o anulación</label><input id="simulation-result-source" type="url" placeholder="https://…" required>
-    <p><label><input id="simulation-result-final" type="checkbox" required> Comprobé que el resultado es final o que el mercado fue anulado.</label></p>
+    <label for="simulation-result-source">Fuente del resultado o anulación</label><input id="simulation-result-source" type="url" placeholder="https://…" required aria-describedby="simulation-result-error">
+    <p><label class="check-label"><input id="simulation-result-final" type="checkbox" required> Comprobé que el resultado es final o que el mercado fue anulado.</label></p>
     <p id="simulation-result-error" class="wallet-error" role="alert" hidden></p><div class="toolbar"><button id="simulation-result-submit" type="submit" class="primario">Confirmar resultado</button><button id="simulation-result-cancel" type="button" class="secondary">Cancelar</button></div>
   </form>
 </dialog>
 <dialog id="wallet-import-dialog" aria-labelledby="wallet-import-title"><h2 id="wallet-import-title">Restaurar copia privada</h2><p id="wallet-import-description"></p><p>Reemplaza la cartera de este navegador. Descarga primero tu copia actual si quieres conservarla.</p><div class="toolbar"><button id="wallet-import-backup" type="button" class="secondary">Descargar cartera actual</button><button id="wallet-import-confirm" type="button" class="primario">Reemplazar con la copia</button><button id="wallet-import-cancel" type="button" class="secondary">Cancelar</button></div></dialog>
+<dialog id="wallet-void-dialog" aria-labelledby="wallet-void-title">
+  <h2 id="wallet-void-title">Anular simulación pendiente</h2>
+  <p id="wallet-void-description"></p>
+  <p class="nota-suave">El registro se conserva como anulado y deja de reservar el importe. No cuenta como acierto ni como fallo.</p>
+  <div class="toolbar"><button id="wallet-void-confirm" type="button" class="primario">Anular y devolver importe</button><button id="wallet-void-cancel" type="button" class="secondary">Conservar</button></div>
+</dialog>
 <dialog id="result-dialog" aria-labelledby="result-title">
-  <form id="result-form">
+  <form id="result-form" novalidate>
     <h2 id="result-title">Confirmar resultado</h2>
     <p id="result-event" class="nota-suave"></p>
     <p class="nota-suave">Introduce el resultado final del mercado: tiempo reglamentario para 1X2, partido completo para Ganador y sets para tenis.</p>
@@ -241,9 +270,9 @@
       <label>Marcador participante 2<input id="result-away" type="number" min="0" max="10000" step="1" required></label>
     </div>
     <label for="result-source">Enlace de la fuente del resultado</label>
-    <input id="result-source" type="url" required placeholder="https://…">
-    <p><label><input id="result-final" type="checkbox" required> Comprobé en la fuente que el encuentro terminó.</label></p>
-    <p id="result-error" role="status"></p>
+    <input id="result-source" type="url" required placeholder="https://…" aria-describedby="result-error">
+    <p><label class="check-label"><input id="result-final" type="checkbox" required> Comprobé en la fuente que el encuentro terminó.</label></p>
+    <p id="result-error" class="wallet-error" role="alert" hidden></p>
     <div class="toolbar">
       <button type="submit" class="primario">Guardar resultado</button>
       <button id="result-cancel" type="button" class="secondary">Cancelar</button>

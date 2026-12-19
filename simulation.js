@@ -51,6 +51,14 @@
   ticket.settlement={actual_selection:result.actual_selection,source_url:result.source_url,confirmation_type:result.confirmation_type,final:true,confirmed_utc:new Date(now).toISOString()};
   return next;
  }
+ function voidPending(state,id,now=Date.now()){
+  const next=clone(state),ticket=next.tickets.find(t=>t.id===id);
+  if(!ticket)fail('No existe esa simulación.');
+  if(ticket.settlement)fail('La simulación ya tiene un resultado confirmado y no se puede anular.');
+  if(time(ticket.start_utc)<=now)fail('El partido ya comenzó; el registro debe resolverse con su resultado.');
+  ticket.settlement={actual_selection:'void',confirmation_type:'user',final:true,confirmed_utc:new Date(now).toISOString()};
+  return next;
+ }
  function validate(state,now=Date.now()){
   if(!state||state.version!==1||state.initial_balance!==10000||state.daily_goal!==3000||!Array.isArray(state.tickets)||state.tickets.length>5000||time(state.created_utc)>now)fail('La copia no corresponde a una cartera simulada compatible.');
   const ids=new Set(),fixtures=new Set(),events=[];
@@ -62,8 +70,10 @@
    if(!text(ticket.id,100)||ids.has(ticket.id)||fixtures.has(fixture)||!Number.isSafeInteger(ticket.stake)||ticket.stake<1)fail('La copia contiene registros duplicados o importes inválidos.');
    ids.add(ticket.id);fixtures.add(fixture);events.push({at:recorded,delta:-ticket.stake,order:0});
    if(ticket.settlement){
-    const result=ticket.settlement,confirmed=time(result.confirmed_utc);
-    if(confirmed<time(ticket.start_utc)||confirmed<recorded||confirmed>now||!sourceValid(result.source_url)||result.final!==true||!['automatic','manual'].includes(result.confirmation_type)||!(result.actual_selection==='void'||Object.hasOwn(ticket.probabilities,result.actual_selection)))fail('La copia contiene una confirmación no válida.');
+    const result=ticket.settlement,confirmed=time(result.confirmed_utc),start=time(ticket.start_utc),userVoid=result.confirmation_type==='user';
+    const sourceOk=userVoid?(result.source_url===undefined||result.source_url===''||sourceValid(result.source_url)):sourceValid(result.source_url);
+    const timingOk=userVoid?result.actual_selection==='void'&&confirmed<start:confirmed>=start;
+    if(confirmed<recorded||confirmed>now||!sourceOk||result.final!==true||!['automatic','manual','user'].includes(result.confirmation_type)||!(result.actual_selection==='void'||Object.hasOwn(ticket.probabilities,result.actual_selection))||!timingOk)fail('La copia contiene una confirmación no válida.');
     events.push({at:confirmed,delta:payout(ticket),order:1});
    }
   }
@@ -93,5 +103,5 @@
    pending:pending.length,settled:completed.length,scored:scored.length,wins:scored.filter(t=>t.selection===t.settlement.actual_selection).length,
    max_drawdown:maxDrawdown,max_drawdown_percent:maxDrawdownPercent,days_without_bets:Math.max(0,days-new Set(state.tickets.map(t=>day(t.recorded_utc))).size),comparison:byOrigin};
  }
- return {create,register,settle,validate,summary,payout,day,sourceValid};
+ return {create,register,settle,voidPending,validate,summary,payout,day,sourceValid};
 });
