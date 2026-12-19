@@ -43,9 +43,9 @@ function historyChart(target,eventId,market){
  target.append(element('p',`${points.length} ${points.length===1?'observación guardada':'observaciones guardadas'} · ${date(first.observed_utc)} a ${date(last.observed_utc)} · Chile. Hasta 60 puntos por evento dentro de 90 días. Las nuevas cuotas iguales no duplican puntos.`,'hint'));
  const current=rows.filter(r=>r.event_id===eventId&&r.market===last.market);
  if(current.length===Object.keys(last.odds).length&&current.every(r=>Number(r.odds)===last.odds[r.selection])&&Date.parse(current[0]?.observed_utc)>Date.parse(last.observed_utc))target.append(element('p','Comprobadas nuevamente sin cambios el '+date(current[0].observed_utc,true)+' · Chile.','hint'));
- const reading=element('section',null,'insight-box odds-reading');reading.append(element('h3','Cómo leer este cambio'));
+ const reading=element('details',null,'dialog-detail');reading.append(element('summary','Cómo leer este cambio'));
  reading.append(element('p',activeSport==='football'?'1 = local · X = empate · 2 = visita.':'1 = primer jugador/equipo · 2 = segundo jugador/equipo.'));
- for(const line of window.oddsReading(points,eventName,activeSport))reading.append(element('p',line));target.append(reading);
+ for(const line of window.oddsReading(points,eventName,activeSport))reading.append(element('p',line));
  if(points.length===1)target.append(element('p','Solo hay una captura: todavía no se puede mostrar una evolución.','hint'));
  const values=points.flatMap(p=>Object.values(p.odds)),lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.12,.1),min=Math.max(1,lo-pad),max=hi+pad;
  const seriesSummary=sides.filter(s=>first.odds[s]&&last.odds[s]).map(s=>`${s} de ${first.odds[s].toFixed(2)} a ${last.odds[s].toFixed(2)}`).join('; ');
@@ -58,6 +58,7 @@ function historyChart(target,eventId,market){
  target.append(svg);const details=element('details',null,'dialog-detail');details.append(element('summary','Ver capturas y horas exactas'));
  for(const p of [...points].reverse().slice(0,20))details.append(element('p',date(p.observed_utc,true)+' · '+sides.filter(s=>p.odds[s]).map(s=>s+': '+p.odds[s].toFixed(2)).join(' · ')));
  target.append(details);
+ target.append(reading);
 }
 window.renderOddsHistory=function(content,a){const section=element('section',null,'insight-box');section.append(element('h3','Historial de cuotas'));const market=rows.find(r=>r.event_id===a.event_id)?.market;historyChart(section,a.event_id,market);content.append(section);};
 
@@ -141,12 +142,15 @@ function renderTracking(){
  const shown=filtered.slice(0,resultsLimit);
  const body=$('results-rows');body.replaceChildren();
  for(const r of shown){
-  const tr=element('tr');tr.append(element('td',r.event),element('td',date(r.start_utc)),element('td',r.pick+' · '+Number(r.pick_odds).toFixed(2)),element('td',r.basis),element('td',date(r.recorded_utc)));
+  const basisLabel=window.displayBasis?window.displayBasis(r.basis):r.basis;
+  const tr=element('tr');tr.append(element('td',r.event),element('td',date(r.start_utc)),element('td',r.pick+' · '+Number(r.pick_odds).toFixed(2)),element('td',basisLabel),element('td',date(r.recorded_utc)));
   const result=element('td');result.append(element('strong',r.state==='confirmed'?(r.hit?'Acertada':'No acertada'):'Pendiente de confirmar'));
   if(r.state==='confirmed'){result.append(element('small',r.score.join('–'),'subline'));if(/^https:\/\//.test(r.source_url||'')){const a=element('a','Fuente','source');a.href=r.source_url;a.target='_blank';a.rel='noopener noreferrer';result.append(a);}}
   if(r.state==='pending'&&!staticMode){const button=element('button','Confirmar resultado','row-action analysis-action');button.type='button';button.disabled=Date.parse(r.start_utc)>Date.now();button.title=button.disabled?'Disponible después del inicio, cuando compruebes el resultado final.':'';button.onclick=()=>openManualResult(r);result.append(button);}
   if(r.state==='confirmed'&&r.confirmation_type==='manual')result.append(element('small','Confirmación manual','subline'));
-  tr.append(result);body.append(tr);
+  tr.append(result);
+  for(const [i,cell] of [...tr.children].entries()){cell.dataset.label=['Partido','Inicio · Chile','Selección / cuota','Base','Registrada · Chile','Resultado'][i];cell.setAttribute('role','cell');}
+  tr.setAttribute('role','row');body.append(tr);
  }
  if(!body.children.length){const tr=element('tr'),td=element('td','Todavía no hay registros con este filtro. El seguimiento empieza con capturas válidas anteriores al inicio.','empty');td.colSpan=6;tr.append(td);body.append(tr);}
  const counts=data.records_counts||{all:records.length,confirmed:records.filter(r=>r.state==='confirmed').length,pending:records.filter(r=>r.state!=='confirmed').length};
@@ -189,7 +193,7 @@ function renderLeagueEvaluation(){
  const data=window.insightsData.tracking?.evaluation||{},origin=$('evaluation-origin').value,all=(data[origin]||[]),groups=all.filter(g=>g.confirmed>0),hiddenCount=all.length-groups.length;
  for(const [id,key,label] of [['evaluation-league','league','Todas las ligas'],['evaluation-model','basis','Todos los modelos']]){
   const select=$(id),previous=select.value;select.replaceChildren();const allOption=element('option',label);allOption.value='all';select.append(allOption);
-  for(const value of [...new Set(groups.map(g=>g[key]))].sort((a,b)=>String(a).localeCompare(String(b),'es'))){const option=element('option',value);option.value=value;select.append(option);}
+  for(const value of [...new Set(groups.map(g=>g[key]))].sort((a,b)=>String(a).localeCompare(String(b),'es'))){const option=element('option',key==='basis'&&window.displayBasis?window.displayBasis(value):value);option.value=value;select.append(option);}
   if([...select.options].some(o=>o.value===previous))select.value=previous;else select.value='all';
  }
  const league=$('evaluation-league').value,model=$('evaluation-model').value;
@@ -197,9 +201,11 @@ function renderLeagueEvaluation(){
  const visible=filtered.slice(0,evaluationLimit);
  const body=$('league-evaluation-rows');body.replaceChildren();
  for(const g of visible){
-  const tr=element('tr'),modelCell=element('td',g.basis);modelCell.append(element('small',g.version,'subline'));
+  const tr=element('tr'),modelCell=element('td',window.displayBasis?window.displayBasis(g.basis):g.basis);modelCell.append(element('small',g.version,'subline'));
   const score=v=>v===null?'Sin resultados':v.toFixed(3);
-  tr.append(element('td',g.league),modelCell,element('td',g.confirmed),element('td',g.pending),element('td',g.hit_rate===null?'Sin resultados':percent(g.hit_rate)),element('td',g.hit_interval?percent(g.hit_interval[0])+' a '+percent(g.hit_interval[1]):'Sin resultados'),element('td',score(g.brier)),element('td',score(g.market_brier)),element('td',g.brier_difference===null?'Sin resultados':(g.brier_difference>0?'+':'')+g.brier_difference.toFixed(3)),element('td',g.limited?'Limitada · '+g.confirmed+'/30':'30 o más · descriptiva'));body.append(tr);
+  tr.append(element('td',g.league),modelCell,element('td',g.confirmed),element('td',g.pending),element('td',g.hit_rate===null?'Sin resultados':percent(g.hit_rate)),element('td',g.hit_interval?percent(g.hit_interval[0])+' a '+percent(g.hit_interval[1]):'Sin resultados'),element('td',score(g.brier)),element('td',score(g.market_brier)),element('td',g.brier_difference===null?'Sin resultados':(g.brier_difference>0?'+':'')+g.brier_difference.toFixed(3)),element('td',g.limited?'Limitada · '+g.confirmed+'/30':'30 o más · descriptiva'));
+  for(const [i,cell] of [...tr.children].entries()){cell.dataset.label=['Liga o torneo','Modelo / versión','Confirmados','Pendientes','Aciertos','Intervalo 95 %','Brier','Brier mercado','Diferencia','Muestra'][i];cell.setAttribute('role','cell');}
+  tr.setAttribute('role','row');body.append(tr);
  }
  if(!body.children.length){const tr=element('tr'),td=element('td','No hay ligas con resultados confirmados para estos filtros. Las pendientes se contabilizan cuando se confirman.','empty');td.colSpan=10;tr.append(td);body.append(tr);}
  $('evaluation-more').hidden=filtered.length<=visible.length;

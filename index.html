@@ -74,17 +74,17 @@
   <div class="toolbar search-toolbar">
     <label for="search" class="search-label">Buscar</label>
     <input type="search" id="search" placeholder="Buscar equipo, torneo o país…">
-<details class="filter-options"><summary>Filtros</summary><div class="filter-popover">    <label for="filter">Mostrar</label><select id="filter" aria-label="Filtrar análisis">
+<details class="filter-options"><summary>Filtros</summary><div class="filter-popover">    <label for="filter">Mostrar</label><select id="filter">
       <option value="real">Partidos reales</option>
       <option value="historical">Con estadísticas</option>
       <option value="candidates">Solo favoritos / candidatas</option>
       <option value="all">Todos, incluidos esports</option>
     </select>
-    <label for="sort">Ordenar por</label><select id="sort" aria-label="Ordenar partidos">
+    <label for="sort">Ordenar por</label><select id="sort">
+      <option value="analysis" selected>Por recomendación</option>
       <option value="probability-desc">Probabilidad: mayor → menor</option>
       <option value="date-asc">Inicio: antes → después</option>
       <option value="date-desc">Inicio: después → antes</option>
-      <option value="analysis">Por recomendación</option>
     </select>
 </div></details>
     <a id="download" class="secondary" href="/download" download="cuotas-betano.csv">CSV ↓</a>
@@ -93,11 +93,11 @@
   <details class="panel-aviso"><summary>Cómo leer este análisis</summary>
     <div class="aviso-item">
 
-      <span id="sport-hint">Pulsa <b>Analizar equipos</b> para ver forma reciente, goles y cara a cara.</span>
+      <span id="sport-hint">Pulsa <b>Ver análisis</b> para ver forma reciente, goles y cara a cara.</span>
     </div>
     <div class="aviso-item probability-legend">
       <span class="punto-ambar" aria-hidden="true"></span>
-      <span><b>Fondo ámbar:</b> favorito con ≥ 65 % de probabilidad estimada (no garantiza victoria). Se indica además como «≥ 65 %» junto a la probabilidad.</span>
+      <span><b>Fondo ámbar:</b> favorito con ≥ 75 % de probabilidad estimada (no garantiza victoria). Se indica además como «≥ 75 %» junto a la probabilidad.</span>
     </div>
     <div class="aviso-item">
       <span><b>Valor esperado (VE):</b> probabilidad estimada × cuota − 1. «Solo cuotas» indica que no hay historial suficiente y se muestra el favorito del mercado.</span>
@@ -180,7 +180,7 @@
   <div id="results-evaluation"></div>
   <div class="toolbar results-toolbar">
     <label for="results-filter">Ver</label>
-    <select id="results-filter" aria-label="Filtrar resultados">
+    <select id="results-filter">
       <option value="all">Todas las selecciones</option>
       <option value="confirmed">Confirmadas</option>
       <option value="pending">Pendientes</option>
@@ -262,7 +262,7 @@
 <dialog id="wallet-void-dialog" aria-labelledby="wallet-void-title">
   <h2 id="wallet-void-title">Anular simulación pendiente</h2>
   <p id="wallet-void-description"></p>
-  <p class="nota-suave">El registro se conserva como anulado y deja de reservar el importe. No cuenta como acierto ni como fallo.</p>
+  <p class="nota-suave">El registro se conserva como anulado y deja de reservar el importe. No cuenta como acierto ni como fallo; este partido no se podrá volver a simular.</p>
   <div class="toolbar"><button id="wallet-void-confirm" type="button" class="primario">Anular y devolver importe</button><button id="wallet-void-cancel" type="button" class="secondary">Conservar</button></div>
 </dialog>
 <dialog id="result-dialog" aria-labelledby="result-title">

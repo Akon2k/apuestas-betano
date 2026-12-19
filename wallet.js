@@ -31,11 +31,11 @@
   if(voidOption){const option=node('option','Mercado anulado · devolver importe');option.value='void';select.append(option);}
  }
  function ticketStatus(ticket){if(!ticket.settlement)return 'Pendiente';if(ticket.settlement.actual_selection==='void')return 'Anulada';return ticket.selection===ticket.settlement.actual_selection?'Acertada':'Fallada';}
- function simulationOptions(select,analysis,rows,recommended){
+ function simulationOptions(select,analysis,rows,baseline,baselineLabel){
   select.replaceChildren();const names=labels(analysis);
   for(const side of ['1','X','2'].filter(side=>Object.hasOwn(analysis.probabilities,side))){
    const row=rows.find(r=>r.event_id===analysis.event_id&&r.selection===side),price=row?Number(row.odds):NaN;
-   const text=names[side]+(Number.isFinite(price)?' · '+price.toFixed(2):'')+(side===recommended?' · recomendada':'');
+   const text=names[side]+(Number.isFinite(price)?' · '+price.toFixed(2):'')+(side===baseline&&baselineLabel?' · '+baselineLabel:'');
    const option=node('option',text);option.value=side;select.append(option);
   }
  }
@@ -43,13 +43,13 @@
   if(!state)return;
   const s=E.summary(state);byId('wallet-available').textContent=money(s.available);byId('wallet-reserved').textContent=money(s.reserved);byId('wallet-profit').textContent=money(s.net_profit);
   const pendingLabel=s.pending===1?'1 pendiente':s.pending+' pendientes';
-  byId('wallet-today').textContent=state.tickets.length===0?'Hoy no hay simulaciones registradas. Puedes dejar días sin apostar.':'Resultado confirmado hoy: '+money(s.today_profit)+' · '+pendingLabel+'.';
+  byId('wallet-today').textContent=state.tickets.length===0?'Hoy no hay simulaciones registradas. Puedes dejar días sin apostar.':s.today_settled?'Resultado confirmado hoy: '+money(s.today_profit)+' · '+pendingLabel+'.':'Hoy todavía no hay resultados confirmados · '+pendingLabel+'.';
   byId('wallet-empty').hidden=state.tickets.length>0;
   const journal=byId('wallet-journal');journal.replaceChildren();
   for(const ticket of state.tickets.slice(-200).reverse()){
    const row=node('article',undefined,'wallet-entry'),heading=node('div',undefined,'wallet-entry-heading');
    heading.append(node('strong',ticket.event),node('span',ticketStatus(ticket),'simulation-label'));
-   row.append(heading,node('p',ticket.pick+' · cuota '+ticket.odds.toFixed(2)+' · importe '+money(ticket.stake)),node('p',ticket.basis+' · '+(sportCatalog[ticket.sport]?.name||ticket.sport)+' · '+ticket.market,'nota-suave'),node('p','Registrada '+date(ticket.recorded_utc,true)+' · inicio '+date(ticket.start_utc)+' (Chile)','nota-suave'));
+   row.append(heading,node('p',ticket.pick+' · cuota '+ticket.odds.toFixed(2)+' · importe '+money(ticket.stake)),node('p',(window.displayBasis?window.displayBasis(ticket.basis):ticket.basis)+' · '+(sportCatalog[ticket.sport]?.name||ticket.sport)+' · '+ticket.market,'nota-suave'),node('p','Registrada '+date(ticket.recorded_utc,true)+' · inicio '+date(ticket.start_utc)+' (Chile)','nota-suave'));
    if(ticket.settlement){
     if(ticket.settlement.confirmation_type==='user'){
      row.append(node('p','Resultado neto: '+money(0)+' · anulada antes del inicio; importe devuelto a Disponible.'));
@@ -67,7 +67,7 @@
   byId('wallet-metrics').textContent=s.scored+' con resultado · '+s.pending+' pendientes · '+(s.voided||0)+' anuladas · aciertos '+(s.scored?percent(s.wins/s.scored):'sin muestra')+' · mayor caída realizada '+money(s.max_drawdown)+' ('+percent(s.max_drawdown_percent)+') · '+s.days_without_bets+' '+(s.days_without_bets===1?'día sin registros':'días sin registros')+'. El listado muestra hasta 200 registros recientes; las métricas y la copia incluyen todos.';
   const comparison=byId('wallet-comparison');comparison.replaceChildren();
   if(!s.comparison.length)comparison.append(node('p','La comparación aparecerá cuando haya resultados confirmados.','nota-suave'));
-  for(const group of s.comparison)comparison.append(node('p',`${group.basis} · ${group.version} · ${group.origin==='automatic'?'automática':'manual'} · ${group.count} registros · Brier ${group.brier.toFixed(4)} / mercado ${group.market_brier.toFixed(4)}.`));
+  for(const group of s.comparison)comparison.append(node('p',`${window.displayBasis?window.displayBasis(group.basis):group.basis} · ${group.version} · ${group.origin==='automatic'?'automática':'manual'} · ${group.count} registros · Brier ${group.brier.toFixed(4)} / mercado ${group.market_brier.toFixed(4)}.`));
   window.dispatchEvent(new CustomEvent('walletchange',{detail:{available:s.available}}));
  }
  async function refreshPrivate(){
@@ -88,7 +88,7 @@
   if(!opening)return;
   try{
    const side=byId('simulation-side').value,selected=snapshot(opening.analysis,opening.rows,side),raw=byId('simulation-stake').value,stake=Number(raw);
-   byId('simulation-warning').hidden=!opening.recommended||side===opening.recommended;
+   byId('simulation-warning').hidden=!opening.baseline||side===opening.baseline;byId('simulation-warning').textContent=opening.warningMessage||'';
    byId('simulation-evidence').textContent=selected.basis+' · '+percent(selected.probabilities[selected.selection])+' estimado · cuota '+selected.odds.toFixed(2)+' · captura '+date(selected.observed_utc,true);
    const available=E.summary(state).available;byId('simulation-return').textContent=raw===''||!Number.isSafeInteger(stake)||stake<1?'Introduce un importe entero para ver el resultado posible.':stake>available?'Máximo disponible: '+money(available)+'.':'Si acierta: ganancia '+money(Math.round(stake*selected.odds)-stake)+'. Si falla: pérdida '+money(stake)+'.';
   }catch(error){showError('simulation-error',error.message);}
@@ -97,11 +97,14 @@
   try{await refreshPrivate();if(!state)throw new Error('La cartera no está disponible.');const available=E.summary(state).available;if(available<1)throw new Error('No queda saldo ficticio disponible. Anula una simulación pendiente en Cartera o restaura una copia.');
    const existing=state.tickets.find(t=>t.sport===analysis.sport&&t.event_id===analysis.event_id&&t.start_utc===rows[0]?.start_utc);
    if(existing)throw new Error('Este partido ya tiene una simulación registrada ('+ticketStatus(existing)+').');
-   const recommended=analysis.pick_selection||analysis.winner_selection||'1';opening={analysis:structuredClone(analysis),rows:structuredClone(rows),recommended};
-   byId('simulation-form').reset();showError('simulation-error','');byId('simulation-warning').hidden=true;byId('simulation-event').textContent=analysis.event+' · '+date(analysis.start_utc)+' (Chile)';simulationOptions(byId('simulation-side'),analysis,opening.rows,recommended);
-   byId('simulation-side').value=recommended;byId('simulation-stake').max=available;
+   const status=analysis.status,baseline=status==='value'?(analysis.pick_selection||analysis.winner_selection||'1'):(analysis.winner_selection||analysis.pick_selection||'1');
+   const baselineLabel=status==='value'?'recomendada':status==='market'?'favorito del mercado':'más probable';
+   const warningMessage=status==='value'?'Estás simulando una selección distinta a la recomendada por el modelo.':status==='market'?'Estás simulando una selección distinta al favorito del mercado.':'Estás simulando una selección distinta a la más probable de esta fila.';
+   opening={analysis:structuredClone(analysis),rows:structuredClone(rows),baseline,baselineLabel,warningMessage};
+   byId('simulation-form').reset();showError('simulation-error','');byId('simulation-warning').hidden=true;byId('simulation-event').textContent=analysis.event+' · '+date(analysis.start_utc)+' (Chile)';simulationOptions(byId('simulation-side'),analysis,opening.rows,baseline,baselineLabel);
+   byId('simulation-side').value=baseline;byId('simulation-stake').max=available;
    byId('simulation-balance').textContent='Disponible: '+money(available)+'. El importe quedará reservado.';
-   updateEstimate();byId('simulation-dialog').showModal();
+   updateEstimate();byId('simulation-dialog').showModal();byId('simulation-stake').focus({preventScroll:true});
   }catch(error){showError('wallet-error',error.message);window.selectView('wallet');}
  }
  function openResult(ticket){manualTicket=ticket;byId('simulation-result-form').reset();showError('simulation-result-error','');byId('simulation-result-event').textContent=ticket.event+' · '+ticket.market;options(byId('simulation-result-side'),ticket,true);byId('simulation-result-dialog').showModal();}
