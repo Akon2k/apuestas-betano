@@ -1580,6 +1580,94 @@ dialog {
     padding: 18px;
   }
 }
+/* Variante aceptada «Una sola cabecera»: cabecera, deportes y acciones en una banda (escritorio) */
+tr.probability-high {
+  background: transparent;
+}
+
+#capture-status-link {
+  text-decoration: none;
+  font-weight: 500;
+}
+
+@media (min-width: 901px) {
+  main {
+    display: grid;
+    grid-template-columns: auto minmax(0px, 1fr) auto;
+    align-items: center;
+    column-gap: 18px;
+    row-gap: 0px;
+    padding-top: 22px;
+  }
+
+  main > * {
+    grid-column: 1 / -1;
+  }
+
+  .topbar {
+    display: contents;
+  }
+
+  .topbar > div:first-child {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .header-actions {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    flex-wrap: nowrap;
+    margin-left: 0px;
+  }
+
+  .panel-deportes {
+    display: contents;
+  }
+
+  .deportes-cabecera {
+    display: none;
+  }
+
+  .sport-tabs {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: center;
+    margin: 0px !important;
+  }
+
+  .panel-control {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding: 8px 0px 10px;
+    margin-bottom: 6px;
+    border-top: 1px solid var(--borde);
+  }
+
+  #page-title {
+    font-size: 21px;
+  }
+
+  .sport-tabs button {
+    padding: 8px 16px;
+  }
+
+  .tabs {
+    margin-bottom: 14px;
+  }
+
+  th {
+    background: transparent;
+    border-bottom: 1px solid var(--borde);
+  }
+
+  td {
+    border-top: 1px solid var(--borde);
+    padding-top: 15px;
+    padding-bottom: 15px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   button, a, input, select {
     transition: none;
