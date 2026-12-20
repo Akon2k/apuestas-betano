@@ -22,12 +22,13 @@
   if(s.virtual||s.stale||s.expired)fail('La selección está fuera de alcance o no está vigente.');
  }
  function sourceValid(value){
+  if(typeof value!=='string')return false;
   try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password&&value.length<=2048;}catch{return false;}
  }
  function create(now=Date.now()){
   return {version:1,initial_balance:10000,daily_goal:3000,created_utc:new Date(now).toISOString(),tickets:[]};
  }
- function payout(ticket){return !ticket.settlement?0:ticket.settlement.actual_selection==='void'?ticket.stake:ticket.settlement.actual_selection===ticket.selection?Math.round(ticket.stake*ticket.odds):0;}
+ function payout(ticket){return !ticket.settlement?0:ticket.settlement.actual_selection==='void'?ticket.stake:ticket.settlement.actual_selection===ticket.selection?Math.round(Number((ticket.stake*ticket.odds).toFixed(6))):0;}
  function balance(state){return state.initial_balance-state.tickets.reduce((n,t)=>n+t.stake,0)+state.tickets.reduce((n,t)=>n+payout(t),0);}
  function register(state,snapshot,stake,now=Date.now(),id=globalThis.crypto.randomUUID()){
   snapshotValid(snapshot,now);
@@ -48,7 +49,7 @@
   if(!result||result.final!==true||!sourceValid(result.source_url))fail('Confirma el resultado final e indica una fuente HTTPS sin credenciales.');
   if(!['automatic','manual'].includes(result.confirmation_type))fail('Origen de confirmación no válido.');
   if(result.actual_selection!=='void'&&!Object.hasOwn(ticket.probabilities,result.actual_selection))fail('Resultado incompatible con el mercado.');
-  ticket.settlement={actual_selection:result.actual_selection,source_url:result.source_url,confirmation_type:result.confirmation_type,final:true,confirmed_utc:new Date(now).toISOString()};
+  ticket.settlement={actual_selection:result.actual_selection,source_url:result.source_url.trim(),confirmation_type:result.confirmation_type,final:true,confirmed_utc:new Date(now).toISOString()};
   return next;
  }
  function voidPending(state,id,now=Date.now()){
@@ -60,9 +61,10 @@
   return next;
  }
  function validate(state,now=Date.now()){
-  if(!state||state.version!==1||state.initial_balance!==10000||state.daily_goal!==3000||!Array.isArray(state.tickets)||state.tickets.length>5000||time(state.created_utc)>now)fail('La copia no corresponde a una cartera simulada compatible.');
+  if(!state||state.version!==1||state.initial_balance!==10000||state.daily_goal!==3000||!Array.isArray(state.tickets)||state.tickets.length>5000||time(state.created_utc)>now+60000)fail('La copia no corresponde a una cartera simulada compatible.');
   const ids=new Set(),fixtures=new Set(),events=[];
   for(const ticket of state.tickets){
+   if(!ticket||typeof ticket!=='object'||Array.isArray(ticket))fail('La copia contiene registros no válidos.');
    const recorded=time(ticket.recorded_utc);
    if(recorded<time(state.created_utc)||recorded>now)fail('La fecha de registro no es válida.');
    snapshotValid(ticket,recorded);
@@ -78,7 +80,7 @@
    }
   }
   let available=10000;
-  for(const event of events.sort((a,b)=>a.at-b.at||a.order-b.order)){available+=event.delta;if(available<0||!Number.isSafeInteger(available))fail('La copia contiene apuestas superiores al saldo disponible.');}
+  for(const event of events.sort((a,b)=>a.at-b.at||b.order-a.order)){available+=event.delta;if(available<0||!Number.isSafeInteger(available))fail('La copia contiene apuestas superiores al saldo disponible.');}
   return clone(state);
  }
  function summary(state,now=Date.now()){
@@ -87,7 +89,7 @@
   const profit=t=>payout(t)-t.stake;
   const net=completed.reduce((n,t)=>n+profit(t),0),reserved=pending.reduce((n,t)=>n+t.stake,0);
   let equity=10000,peak=10000,maxDrawdown=0,maxDrawdownPercent=0;
-  for(const t of completed.slice().sort((a,b)=>time(a.settlement.confirmed_utc)-time(b.settlement.confirmed_utc))){
+  for(const t of completed.slice().sort((a,b)=>time(a.settlement.confirmed_utc)-time(b.settlement.confirmed_utc)||String(a.id).localeCompare(String(b.id)))){
    equity+=profit(t);peak=Math.max(peak,equity);maxDrawdown=Math.max(maxDrawdown,peak-equity);maxDrawdownPercent=Math.max(maxDrawdownPercent,(peak-equity)/peak);
   }
   const byOrigin=[];

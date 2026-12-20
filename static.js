@@ -10,7 +10,7 @@ window.staticData=async function(sport,period){
  const offline=entry.offline||!navigator.onLine;
  const note=document.getElementById('offline-note');if(note)note.hidden=!offline;
  const chileDay=value=>chileFormatter.format(new Date(value));
- const tomorrowDay=()=>{const d=new Date(now);d.setDate(d.getDate()+1);return chileFormatter.format(d);};
+ const tomorrowDay=()=>{const parts=Object.fromEntries(chileFormatter.formatToParts(new Date(now)).map(p=>[p.type,p.value]));return new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day)+1)).toISOString().slice(0,10);};
  const upcoming=payload.rows.filter(r=>Date.parse(r.start_utc)>now);
  const selected=payload.rows.filter(r=>{
   if(period==='all')return true;
@@ -41,12 +41,15 @@ window.staticCombinations=function(rows,analyses){
  if(!(minimum>=1.5&&minimum<=maximum&&maximum<=10&&limit>=1.05&&limit<=1.6&&maxLegs>=2&&maxLegs<=5))return [];
  const candidates=[];
  for(const a of analyses){
-  if(a.stale||a.expired||a.virtual||/sub-|sub |u21|u19|reservas|reserve/i.test(a.event))continue;
-  const row=rows.find(r=>r.event_id===a.event_id&&r.selection===a.winner_selection);
+  if(a.stale||a.expired||a.virtual||a.status==='skip'||/sub-|sub |u21|u19|reservas|reserve/i.test(a.event))continue;
+  const market=a.basis==='Mercado Betano';
+  if(!market&&(a.status!=='value'||a.pick_selection==null))continue;
+  const side=market?a.winner_selection:a.pick_selection;
+  const row=rows.find(r=>r.event_id===a.event_id&&r.selection===side);
   if(!row)continue;
-  const price=Number(row.odds),p=a.probabilities[a.winner_selection];
-  if(!(price>=1.05&&price<=limit&&p>=.65)||(a.basis!=='Mercado Betano'&&p*price<1))continue;
-  candidates.push({event_id:a.event_id,event:a.event,competition:a.competition,country:a.country,pick:a.winner,selection:a.winner_selection,odds:price,probability:p,basis:a.basis,start_utc:a.start_utc});
+  const price=Number(row.odds),p=a.probabilities[side];
+  if(!(price>=1.05&&price<=limit&&p>=.65))continue;
+  candidates.push({event_id:a.event_id,event:a.event,competition:a.competition,country:a.country,pick:side===a.pick_selection?a.pick:a.winner,selection:side,odds:price,probability:p,basis:a.basis,start_utc:a.start_utc});
  }
  candidates.sort((a,b)=>b.probability-a.probability);const pool=candidates.slice(0,24),result=[];
  function search(index,legs,teams,factor,probability){

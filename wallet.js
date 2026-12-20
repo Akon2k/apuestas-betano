@@ -55,7 +55,7 @@
      row.append(node('p','Resultado neto: '+money(0)+' · anulada antes del inicio; importe devuelto a Disponible.'));
     }else{
      row.append(node('p','Resultado neto: '+money(E.payout(ticket)-ticket.stake)+' · confirmación '+(ticket.settlement.confirmation_type==='automatic'?'automática':'manual')));
-     if(/^https:\/\//.test(ticket.settlement.source_url||'')){const source=node('a','Consultar fuente','source');source.href=ticket.settlement.source_url;source.target='_blank';source.rel='noopener noreferrer';row.append(source);}
+     if(typeof ticket.settlement.source_url==='string'&&/^https:\/\//i.test(ticket.settlement.source_url.trim())){const source=node('a','Consultar fuente','source');source.href=ticket.settlement.source_url;source.target='_blank';source.rel='noopener noreferrer';row.append(source);}
     }
    }else if(Date.parse(ticket.start_utc)<=Date.now()){
     const actions=node('div',undefined,'wallet-entry-actions'),button=node('button','Confirmar con fuente','secondary');button.type='button';button.onclick=()=>openResult(ticket);actions.append(button);row.append(actions,node('p','Si no hay una coincidencia verificada, permanece pendiente.','nota-suave'));
@@ -72,7 +72,7 @@
  }
  async function refreshPrivate(){
   try{const next=await transaction(s=>s);showError('wallet-error','');return Boolean(next);}
-  catch(error){showError('wallet-error',error.message);byId('wallet-empty').hidden=true;byId('wallet-journal').replaceChildren();byId('wallet-metrics').textContent='';return false;}
+  catch(error){state=null;showError('wallet-error',error.message);byId('wallet-empty').hidden=true;byId('wallet-journal').replaceChildren();byId('wallet-metrics').textContent='';byId('wallet-comparison').replaceChildren();for(const id of ['wallet-available','wallet-reserved','wallet-profit']){byId(id).textContent='—';}byId('wallet-today').textContent='';window.dispatchEvent(new CustomEvent('walletchange',{detail:{available:null}}));return false;}
  }
  function snapshot(analysis,rows,side){
   if(!analysis||analysis.stale||analysis.expired||analysis.virtual)throw new Error('Actualiza las cuotas antes de registrar este partido.');
@@ -90,11 +90,11 @@
    const side=byId('simulation-side').value,selected=snapshot(opening.analysis,opening.rows,side),raw=byId('simulation-stake').value,stake=Number(raw);
    byId('simulation-warning').hidden=!opening.baseline||side===opening.baseline;byId('simulation-warning').textContent=opening.warningMessage||'';
    byId('simulation-evidence').textContent=selected.basis+' · '+percent(selected.probabilities[selected.selection])+' estimado · cuota '+selected.odds.toFixed(2)+' · captura '+date(selected.observed_utc,true);
-   const available=E.summary(state).available;byId('simulation-return').textContent=raw===''||!Number.isSafeInteger(stake)||stake<1?'Introduce un importe entero para ver el resultado posible.':stake>available?'Máximo disponible: '+money(available)+'.':'Si acierta: ganancia '+money(Math.round(stake*selected.odds)-stake)+'. Si falla: pérdida '+money(stake)+'.';
+   const available=E.summary(state).available;byId('simulation-return').textContent=raw===''||!Number.isSafeInteger(stake)||stake<1?'Introduce un importe entero para ver el resultado posible.':stake>available?'Máximo disponible: '+money(available)+'.':'Si acierta: ganancia '+money(Math.round(Number((stake*selected.odds).toFixed(6)))-stake)+'. Si falla: pérdida '+money(stake)+'.';
   }catch(error){showError('simulation-error',error.message);}
  }
  async function open(analysis,rows){
-  try{await refreshPrivate();if(!state)throw new Error('La cartera no está disponible.');const available=E.summary(state).available;if(available<1)throw new Error('No queda saldo ficticio disponible. Anula una simulación pendiente en Cartera o restaura una copia.');
+  try{if(!(await refreshPrivate())||!state)throw new Error('La cartera no está disponible. Revisa Cartera o restaura una copia.');const available=E.summary(state).available;if(available<1)throw new Error('No queda saldo ficticio disponible. Anula una simulación pendiente en Cartera o restaura una copia.');
    const existing=state.tickets.find(t=>t.sport===analysis.sport&&t.event_id===analysis.event_id&&t.start_utc===rows[0]?.start_utc);
    if(existing)throw new Error('Este partido ya tiene una simulación registrada ('+ticketStatus(existing)+').');
    const status=analysis.status,baseline=status==='value'?(analysis.pick_selection||analysis.winner_selection||'1'):(analysis.winner_selection||analysis.pick_selection||'1');
@@ -163,7 +163,7 @@
  };
  byId('wallet-import-cancel').onclick=()=>{imported=null;byId('wallet-import-dialog').close();};
  byId('wallet-import-confirm').onclick=async()=>{try{if(!imported)return;await transaction(()=>E.validate(imported),true);imported=null;byId('wallet-import-dialog').close();showError('wallet-error','');}catch(error){showError('wallet-error',error.message);}};
- window.Wallet={open,consume,balance:()=>state?E.summary(state).available:null,eventStatus:eventId=>{if(!state)return null;const ticket=state.tickets.find(t=>t.event_id===eventId);return ticket?ticketStatus(ticket):null;},refresh:async()=>{const ok=await refreshPrivate();if(ok)await refreshResults();}};
+ window.Wallet={open,consume,ready:()=>Boolean(state),balance:()=>state?E.summary(state).available:null,eventStatus:(sport,eventId,startUtc)=>{if(!state)return null;const ticket=state.tickets.find(t=>t.sport===sport&&t.event_id===eventId&&(!startUtc||t.start_utc===startUtc));return ticket?ticketStatus(ticket):null;},refresh:async()=>{const ok=await refreshPrivate();if(ok)await refreshResults();}};
  window.addEventListener('focus',refreshPrivate);
  refreshPrivate();
  const requestedView=new URL(location.href).searchParams.get('view');

@@ -137,7 +137,10 @@ function renderTracking(){
  $('results-summary').textContent=`${summary.tracked||0} selecciones registradas · ${summary.confirmed||0} resultados confirmados · ${summary.pending||0} pendientes. Aciertos: ${summary.confirmed?percent(summary.hits/summary.confirmed):'sin resultados suficientes'}.`;
  const evaluation=$('results-evaluation');evaluation.replaceChildren();
  for(const group of summary.by_basis||[])evaluation.append(element('p',`${group.basis}: ${group.hits}/${group.confirmed} aciertos. Brier: ${group.brier.toFixed(3)}; mercado guardado en ese momento: ${group.market_brier.toFixed(3)}.`));
- const records=data.records||[],filter=$('results-filter').value;
+ const allRecords=data.records||[],filter=$('results-filter').value;
+ const confirmedRecords=data.records_confirmed||allRecords.filter(r=>r.state==='confirmed');
+ const pendingRecords=data.records_pending||allRecords.filter(r=>r.state!=='confirmed');
+ const records=filter==='confirmed'?confirmedRecords:filter==='pending'?pendingRecords:[...confirmedRecords,...pendingRecords];
  const filtered=records.filter(r=>filter==='all'||r.state===filter);
  const shown=filtered.slice(0,resultsLimit);
  const body=$('results-rows');body.replaceChildren();
@@ -145,7 +148,7 @@ function renderTracking(){
   const basisLabel=window.displayBasis?window.displayBasis(r.basis):r.basis;
   const tr=element('tr');tr.append(element('td',r.event),element('td',date(r.start_utc)),element('td',r.pick+' · '+Number(r.pick_odds).toFixed(2)),element('td',basisLabel),element('td',date(r.recorded_utc)));
   const result=element('td');result.append(element('strong',r.state==='confirmed'?(r.hit?'Acertada':'No acertada'):'Pendiente de confirmar'));
-  if(r.state==='confirmed'){result.append(element('small',r.score.join('–'),'subline'));if(/^https:\/\//.test(r.source_url||'')){const a=element('a','Fuente','source');a.href=r.source_url;a.target='_blank';a.rel='noopener noreferrer';result.append(a);}}
+  if(r.state==='confirmed'){result.append(element('small',r.score.join('–'),'subline'));if(typeof r.source_url==='string'&&/^https:\/\//i.test(r.source_url.trim())){const a=element('a','Fuente','source');a.href=r.source_url;a.target='_blank';a.rel='noopener noreferrer';result.append(a);}}
   if(r.state==='pending'&&!staticMode){const button=element('button','Confirmar resultado','row-action analysis-action');button.type='button';button.disabled=Date.parse(r.start_utc)>Date.now();button.title=button.disabled?'Disponible después del inicio, cuando compruebes el resultado final.':'';button.onclick=()=>openManualResult(r);result.append(button);}
   if(r.state==='confirmed'&&r.confirmation_type==='manual')result.append(element('small','Confirmación manual','subline'));
   tr.append(result);
