@@ -50,6 +50,7 @@
   if(!['automatic','manual'].includes(result.confirmation_type))fail('Origen de confirmación no válido.');
   if(result.actual_selection!=='void'&&!Object.hasOwn(ticket.probabilities,result.actual_selection))fail('Resultado incompatible con el mercado.');
   ticket.settlement={actual_selection:result.actual_selection,source_url:result.source_url.trim(),confirmation_type:result.confirmation_type,final:true,confirmed_utc:new Date(now).toISOString()};
+  if(!Number.isSafeInteger(balance(next)))fail('El saldo ficticio alcanzó el límite representable; exporta tu copia y reduce los importes.');
   return next;
  }
  function voidPending(state,id,now=Date.now()){

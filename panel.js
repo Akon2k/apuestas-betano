@@ -19,6 +19,7 @@ const percent=n=>(n*100).toFixed(1)+' %';
 const competition=a=>[a.country,a.competition].filter(Boolean).join(' · ')||'Campeonato o torneo no disponible';
 function date(value,seconds=false){const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('es-CL',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),hourCycle:'h23'});}
 function element(tag,text,className){const node=document.createElement(tag);if(text!==undefined&&text!==null)node.textContent=text;if(className)node.className=className;return node;}
+function safeHttpsUrl(value){try{const url=new URL(String(value));return url.protocol==='https:'&&url.hostname&&!url.username&&!url.password?url.href:null;}catch{return null;}}
 window.displayBasis=function(basis){return basis==='Mercado Betano'?'Solo cuotas':basis==='Poisson experimental'?'Historial de equipos':basis||'Predicción externa';};
 const labelBasis=a=>window.displayBasis(a.basis);
 const shortAdvice=a=>a.status==='value'?a.pick:a.status==='market'?'Favorito del mercado':a.stale?'Actualizar cuotas':a.expired?'Ya iniciado':a.virtual?'Fuera de alcance':'Sin apuesta clara';
@@ -32,7 +33,11 @@ function render(){
  if($('sort').value==='probability-desc')visible.sort((a,b)=>b.probability-a.probability);
  else if($('sort').value!=='analysis')visible.sort((a,b)=>{const x=Date.parse(a.start_utc),y=Date.parse(b.start_utc);if(!Number.isFinite(x))return Number.isFinite(y)?1:0;if(!Number.isFinite(y))return -1;return ($('sort').value==='date-desc'?-1:1)*(x-y);});
  const body=$('matches');body.replaceChildren();
- for(const a of visible){
+ const candidates=visible.filter(a=>a.status==='value'),restCount=visible.length-candidates.length,showBands=$('sort').value==='analysis'&&candidates.length>0;
+ const tableRows=showBands?visible.filter(a=>a.status!=='value'):visible;
+ const bands=$('candidate-bands');if(bands){bands.replaceChildren();bands.hidden=!showBands;if(showBands){candidates.forEach((a,index)=>{const group=groups.get(a.event_id);if(!group)return;const band=element('article',undefined,'band'+(index===0?' is-lead':''));band.append(element('span',String(index+1).padStart(2,'0'),'band-index'));const info=element('div',undefined,'band-info');info.append(element('h3',a.event),element('small',[a.country,a.competition].filter(Boolean).join(' · ')||'Campeonato o torneo no disponible'));band.append(info);const value=element('div',undefined,'band-value');value.append(element('strong',shortAdvice(a)),element('small',labelBasis(a)),element('small',a.status==='value'?`Cuota ${a.pick_odds.toFixed(2)} · valor esperado ${percent(a.expected_value)}`:''));band.append(value);const actions=element('div',undefined,'row-actions band-actions');const view=element('button','Ver análisis','row-action analysis-action');view.type='button';view.onclick=()=>openAnalysis(a.event_id);actions.append(view);const sim=element('button','Simular','row-action simulation-action');sim.type='button';sim.dataset.eventId=a.event_id;sim.dataset.sport=activeSport;sim.dataset.start=a.start_utc;const blocked=a.stale||a.expired||a.virtual;sim.dataset.blocked=String(blocked);sim.dataset.blockedTitle=a.virtual?'Evento virtual o esports: fuera del análisis deportivo real.':blocked?'Requiere un partido futuro y cuotas vigentes.':'Registrar con saldo ficticio';sim.disabled=blocked;sim.title=sim.dataset.blockedTitle;sim.onclick=()=>window.Wallet.open(a,group);actions.append(sim);band.append(actions);bands.append(band);});}}
+ const tablewrap=document.querySelector('#view-matches .tablewrap');if(tablewrap)tablewrap.hidden=showBands&&!tableRows.length;
+ for(const a of tableRows){
   const group=groups.get(a.event_id);if(!group)continue;const first=group[0];const tr=element('tr');const highlight=a.probability>=.75;if(highlight){tr.classList.add('probability-high');}
   const name=element('td');name.title=first.market;name.append(element('span',a.event,'match-name'),element('small',competition(a),'subline competition'));tr.append(name);
   const start=element('td');const time=element('time',date(a.start_utc));time.dateTime=a.start_utc;start.append(time);if(a.expired)start.append(element('small','Ya iniciado','subline'));tr.append(start);
@@ -44,7 +49,7 @@ function render(){
   const simulate=element('button','Simular','row-action simulation-action');simulate.type='button';simulate.dataset.eventId=a.event_id;simulate.dataset.sport=activeSport;simulate.dataset.start=a.start_utc;const blocked=a.stale||a.expired||a.virtual;simulate.dataset.blocked=String(blocked);simulate.dataset.blockedTitle=a.virtual?'Evento virtual o esports: fuera del análisis deportivo real.':blocked?'Requiere un partido futuro y cuotas vigentes.':'Registrar con saldo ficticio';simulate.disabled=blocked;simulate.title=simulate.dataset.blockedTitle;simulate.onclick=()=>window.Wallet.open(a,group);actions.append(simulate);action.append(actions);tr.append(action);
   for(const [i,cell] of [...tr.children].entries()){cell.dataset.label=['Partido','Inicio · Chile','Cuotas','Más probable','Recomendación','Acciones'][i];cell.setAttribute('role','cell');}tr.setAttribute('role','row');body.append(tr);
  }
- if(!body.children.length){
+ if(!body.children.length&&!showBands){
   const tr=element('tr'),td=element('td',!sportCatalog[activeSport].supported?'Esta categoría está en el catálogo. Su captura aún no está adaptada; consulta Abrir en Betano.':rows.length?'No hay partidos con estos filtros.':$('day').value==='today'||$('day').value==='today-tomorrow'?'No hay partidos de hoy o mañana sin comenzar en la captura. Actualiza los datos o selecciona Todos los capturados.':'Todavía no hay cuotas. Pulsa Actualizar datos.','empty');
   td.colSpan=6;
   if(rows.length&&sportCatalog[activeSport].supported){const clear=element('button','Limpiar búsqueda y filtros','secondary');clear.type='button';clear.onclick=()=>{$('search').value='';$('filter').value='real';$('sort').value='analysis';render();};td.append(document.createElement('br'),clear);}
@@ -58,7 +63,7 @@ function render(){
 }
 function renderLoadingState(){
  const body=$('matches'),tr=element('tr'),td=element('td',`Cargando ${sportNames[activeSport]}…`,'empty');td.colSpan=6;tr.append(td);tr.setAttribute('role','row');body.replaceChildren(tr);body.setAttribute('aria-busy','true');
- $('count').textContent='—';$('predictions').textContent='—';$('updated').textContent='Cargando…';$('match-count').textContent='';$('stale-note').hidden=true;$('no-balance-note').hidden=true;
+ $('count').textContent='—';$('predictions').textContent='—';$('updated').textContent='Cargando…';$('match-count').textContent='';$('stale-note').hidden=true;$('no-balance-note').hidden=true;const bands=$('candidate-bands');if(bands){bands.hidden=true;bands.replaceChildren();}
  const refresh=$('refresh');if(refresh){refresh.disabled=true;refresh.textContent='Cargando…';}
 }
 function renderLoadErrorState(){
@@ -66,7 +71,7 @@ function renderLoadErrorState(){
  td.append(element('span',lastLoadError),document.createElement('br'));
  const retry=element('button','Reintentar','primario');retry.type='button';retry.onclick=()=>{lastLoadError='';load();};td.append(retry);
  tr.append(td);tr.setAttribute('role','row');body.replaceChildren(tr);body.removeAttribute('aria-busy');
- $('count').textContent='—';$('predictions').textContent='—';$('updated').textContent='Sin conexión';$('match-count').textContent='';$('stale-note').hidden=true;$('no-balance-note').hidden=true;
+ $('count').textContent='—';$('predictions').textContent='—';$('updated').textContent='Sin conexión';$('match-count').textContent='';$('stale-note').hidden=true;$('no-balance-note').hidden=true;const bands=$('candidate-bands');if(bands){bands.hidden=true;bands.replaceChildren();}
  const refresh=$('refresh');if(refresh){refresh.disabled=false;refresh.textContent=staticMode?'Cargar publicación':'Actualizar datos';}
 }
 function syncSimulateState(){
@@ -92,7 +97,7 @@ function renderPublicStatistics(content,a,teams){
  const note=element('section',null,'insight-box');note.append(element('h3','Resultados recientes · '+info.source_name),element('p',info.period),element('p',info.warning));
  if(info.comparison)note.append(element('p',info.comparison));
  if(activeSport==='tennis'){
-  if(info.surface){note.append(element('p','Superficie verificada: '+info.surface.label+' · temporada '+info.surface.year+'.'));const link=element('a','Fuente oficial de la superficie','source');link.href=info.surface.source_url;link.target='_blank';link.rel='noopener noreferrer';note.append(link);}
+  if(info.surface){note.append(element('p','Superficie verificada: '+info.surface.label+' · temporada '+info.surface.year+'.'));const href=safeHttpsUrl(info.surface.source_url);if(href){const link=element('a','Fuente oficial de la superficie','source');link.href=href;link.target='_blank';link.rel='noopener noreferrer';note.append(link);}}
   else note.append(element('p','Superficie no verificada para este torneo y año. No se presupone ni se mezcla con una superficie inventada.'));
  }
  note.append(element('p','Estadísticas descriptivas: no modifican los porcentajes del mercado. Consulta: '+date(info.fetched_utc,true)+' · Chile.'));
@@ -114,7 +119,7 @@ function renderPublicStatistics(content,a,teams){
  }
  content.append(grid);
  if(info.head_to_head){const h=info.head_to_head;content.append(element('p',h.matches?`Enfrentamientos encontrados en esta muestra: ${h.matches}. ${teams[0]} ganó ${h.first_wins}; ${teams[1]} ganó ${h.matches-h.first_wins}.`:'No se encontraron enfrentamientos directos en esta muestra parcial. No representa el historial completo.','hint'));}
- const link=element('a','Consultar fuente · '+info.source_name,'source');link.href=info.source_url;link.target='_blank';link.rel='noopener noreferrer';content.append(link);
+ const sourceHref=safeHttpsUrl(info.source_url);if(sourceHref){const link=element('a','Consultar fuente · '+info.source_name,'source');link.href=sourceHref;link.target='_blank';link.rel='noopener noreferrer';content.append(link);}
 }
 function openAnalysis(eventId){selectedEvent=eventId;renderAnalysis();if(!$('team-dialog').open)$('team-dialog').showModal();}
 function renderAnalysis(){
@@ -125,9 +130,12 @@ function renderAnalysis(){
  const a=analyses.find(a=>a.event_id===selectedEvent);if(!a){$('team-content').replaceChildren(element('p','Este partido ya no aparece en la captura actual. Cierra la ficha y revisa los partidos disponibles.','no-history'));return;}
  $('team-title').textContent=a.event;$('team-basis').textContent=labelBasis(a);$('team-date').textContent=competition(a)+' · '+date(a.start_utc)+' · hora de Chile';
  const content=$('team-content');content.replaceChildren();const teams=a.event.split(' - ');
- const probabilities=element('div',null,'probabilities');if(sides().length===2)probabilities.classList.add('two-way');for(const side of sides()){const box=element('div',side==='X'?'Empate':side==='1'?teams[0]:teams[1]||'Participante 2');box.append(element('b',percent(a.probabilities[side])),element('small',a.basis!=='Mercado Betano'?`Mercado: ${percent((a.market_probabilities||a.probabilities)[side])}`:'Estimación del mercado'));probabilities.append(box);}content.append(probabilities);
- const decision=element('section',null,'insight-box');decision.append(element('h3',a.recommendation),element('p',a.reason));content.append(decision);
- window.renderOddsHistory(content,a);
+ const layout=element('div',null,'analysis-layout'),verdict=element('div',null,'analysis-verdict'),evidence=element('div',null,'analysis-evidence');layout.append(verdict,evidence);content.append(layout);
+ const probabilities=element('div',null,'probabilities');if(sides().length===2)probabilities.classList.add('two-way');for(const side of sides()){const box=element('div',side==='X'?'Empate':side==='1'?teams[0]:teams[1]||'Participante 2');box.append(element('b',percent(a.probabilities[side])),element('small',a.basis!=='Mercado Betano'?`Mercado: ${percent((a.market_probabilities||a.probabilities)[side])}`:'Estimación del mercado'));probabilities.append(box);}verdict.append(probabilities);
+ const decision=element('section',null,'insight-box decision-box');decision.append(element('h3',a.recommendation),element('p',a.reason));verdict.append(decision);
+ const group=rows.filter(r=>r.event_id===a.event_id);
+ if(group.length){const simulate=element('button','Simular con saldo ficticio','primario analysis-simulate');simulate.type='button';simulate.disabled=a.stale||a.expired||a.virtual;simulate.title=simulate.disabled?'Requiere un partido futuro y cuotas vigentes.':'Registrar con saldo ficticio';simulate.onclick=()=>{$('team-dialog').close();window.Wallet.open(a,group);};verdict.append(simulate);}
+ window.renderOddsHistory(evidence,a);
  const h=a.historical;
  if(h?.home_profile&&h?.away_profile){
   const home=h.home_profile.recent,away=h.away_profile.recent;
@@ -135,16 +143,16 @@ function renderAnalysis(){
   const homePoints=home.wins*3+home.draws,awayPoints=away.wins*3+away.draws;
   insights.append(element('p',`En sus últimos ${home.matches}/${away.matches} partidos, ${teams[0]} sumó ${homePoints} puntos y ${teams[1]} ${awayPoints}. ${teams[0]} marcó ${home.goals_for} goles y recibió ${home.goals_against}; ${teams[1]} marcó ${away.goals_for} y recibió ${away.goals_against}.`));
   insights.append(element('p',`${teams[0]} como local: ${h.home_profile.venue.wins} victorias en ${h.home_profile.venue.matches}. ${teams[1]} como visitante: ${h.away_profile.venue.wins} victorias en ${h.away_profile.venue.matches}. El modelo estima ${h.home_goals.toFixed(2)} / ${h.away_goals.toFixed(2)} goles para este partido.`));
-  content.append(insights);const grid=element('div',null,'team-grid');grid.append(profileCard(teams[0],h.home_profile),profileCard(teams[1],h.away_profile));content.append(grid);
+  evidence.append(insights);const grid=element('div',null,'team-grid');grid.append(profileCard(teams[0],h.home_profile),profileCard(teams[1],h.away_profile));evidence.append(grid);
  }else if(a.statistics?.available){
-  renderPublicStatistics(content,a,teams);
+  renderPublicStatistics(evidence,a,teams);
  }else{
-  const empty=element('div',null,'no-history');if(!['football','tennis','nba','nfl'].includes(activeSport)){empty.append(element('h3','Favorito del mercado'),element('p','Se comparan las cuotas del mercado principal capturado. No hay estadísticas independientes conectadas para esta disciplina. Las reglas de empate y prórroga dependen del mercado de Betano.'));content.append(empty);}else{empty.append(element('h3',activeSport!=='football'?'Favoritismo de '+sportNames[activeSport]+' según las cuotas':'Sin historial suficiente para comparar estos equipos'),element('p',['nba','nfl'].includes(activeSport)?`${teams[0]} y ${teams[1]}: se comparan las dos cuotas del mercado Ganador. No hay resultados disponibles para estos equipos en la fuente gratuita. No se incorporan lesiones ni alineaciones. Consulta en Betano las reglas de prórroga y empate para este mercado.`:activeSport==='tennis'?`${teams[0]} y ${teams[1]||'el segundo participante'}: las probabilidades mostradas se calculan con las cuotas del ganador del partido. No hay empate. No hay resultados reconocidos para estos jugadores en la muestra gratuita. No se incorporan ranking, superficie ni lesiones.`:`${teams[0]} y ${teams[1]||'el visitante'} no tienen una comparación histórica disponible en la fuente conectada. Las cuotas permiten identificar favoritismo, pero no describen su forma ni su rendimiento.`));content.append(empty);}
+  const empty=element('div',null,'no-history');if(!['football','tennis','nba','nfl'].includes(activeSport)){empty.append(element('h3','Favorito del mercado'),element('p','Se comparan las cuotas del mercado principal capturado. No hay estadísticas independientes conectadas para esta disciplina. Las reglas de empate y prórroga dependen del mercado de Betano.'));evidence.append(empty);}else{empty.append(element('h3',activeSport!=='football'?'Favoritismo de '+sportNames[activeSport]+' según las cuotas':'Sin historial suficiente para comparar estos equipos'),element('p',['nba','nfl'].includes(activeSport)?`${teams[0]} y ${teams[1]}: se comparan las dos cuotas del mercado Ganador. No hay resultados disponibles para estos equipos en la fuente gratuita. No se incorporan lesiones ni alineaciones. Consulta en Betano las reglas de prórroga y empate para este mercado.`:activeSport==='tennis'?`${teams[0]} y ${teams[1]||'el segundo participante'}: las probabilidades mostradas se calculan con las cuotas del ganador del partido. No hay empate. No hay resultados reconocidos para estos jugadores en la muestra gratuita. No se incorporan ranking, superficie ni lesiones.`:`${teams[0]} y ${teams[1]||'el visitante'} no tienen una comparación histórica disponible en la fuente conectada. Las cuotas permiten identificar favoritismo, pero no describen su forma ni su rendimiento.`));evidence.append(empty);}
  }
  if(h){
-  content.append(element('p',`Historial de ${h.league_label||'la liga cubierta'}. Resultados usados: ${h.oldest_result} a ${h.latest_result}. No incluye otras competiciones, lesiones, alineaciones ni noticias de última hora.`,'hint'));
-  const link=element('a','Consultar fuente de resultados · Football-Data','source');link.href=h.source_url;link.target='_blank';link.rel='noopener noreferrer';content.append(link);
-  const detail=element('details',null,'dialog-detail');detail.open=methodOpen;detail.append(element('summary','Método y validación'));const validation=h.validation||{};detail.append(element('p',`Poisson experimental basado en goles y promedio de liga. Evaluación cronológica: ${validation.matches||0} partidos. Muestra limitada; no prueba rentabilidad ni garantiza calibración de los porcentajes.`));content.append(detail);
+  evidence.append(element('p',`Historial de ${h.league_label||'la liga cubierta'}. Resultados usados: ${h.oldest_result} a ${h.latest_result}. No incluye otras competiciones, lesiones, alineaciones ni noticias de última hora.`,'hint'));
+  const historyHref=safeHttpsUrl(h.source_url);if(historyHref){const link=element('a','Consultar fuente de resultados · Football-Data','source');link.href=historyHref;link.target='_blank';link.rel='noopener noreferrer';evidence.append(link);}
+  const detail=element('details',null,'dialog-detail');detail.open=methodOpen;detail.append(element('summary','Método y validación'));const validation=h.validation||{};detail.append(element('p',`Poisson experimental basado en goles y promedio de liga. Evaluación cronológica: ${validation.matches||0} partidos. Muestra limitada; no prueba rentabilidad ni garantiza calibración de los porcentajes.`));evidence.append(detail);
  }
  for(const detail of dialog.querySelectorAll('details'))if(openSections.has(detail.querySelector('summary')?.textContent))detail.open=true;
  dialog.dataset.eventId=selectedEvent;dialog.scrollTop=previousScroll;

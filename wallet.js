@@ -97,9 +97,9 @@
   try{if(!(await refreshPrivate())||!state)throw new Error('La cartera no está disponible. Revisa Cartera o restaura una copia.');const available=E.summary(state).available;if(available<1)throw new Error('No queda saldo ficticio disponible. Anula una simulación pendiente en Cartera o restaura una copia.');
    const existing=state.tickets.find(t=>t.sport===analysis.sport&&t.event_id===analysis.event_id&&t.start_utc===rows[0]?.start_utc);
    if(existing)throw new Error('Este partido ya tiene una simulación registrada ('+ticketStatus(existing)+').');
-   const status=analysis.status,baseline=status==='value'?(analysis.pick_selection||analysis.winner_selection||'1'):(analysis.winner_selection||analysis.pick_selection||'1');
-   const baselineLabel=status==='value'?'recomendada':status==='market'?'favorito del mercado':'más probable';
-   const warningMessage=status==='value'?'Estás simulando una selección distinta a la recomendada por el modelo.':status==='market'?'Estás simulando una selección distinta al favorito del mercado.':'Estás simulando una selección distinta a la más probable de esta fila.';
+   const status=analysis.status,tied=analysis.winner==='Sin favorito único',baseline=status==='value'?(analysis.pick_selection||analysis.winner_selection||'1'):(analysis.winner_selection||analysis.pick_selection||'1');
+   const baselineLabel=status==='value'?'recomendada':status==='market'?'favorito del mercado':tied?'':'';
+   const warningMessage=status==='value'?'Estás simulando una selección distinta a la recomendada por el modelo.':status==='market'?'Estás simulando una selección distinta al favorito del mercado.':tied?'Estás simulando una selección distinta a la primera opción de esta fila.':'Estás simulando una selección distinta a la más probable de esta fila.';
    opening={analysis:structuredClone(analysis),rows:structuredClone(rows),baseline,baselineLabel,warningMessage};
    byId('simulation-form').reset();showError('simulation-error','');byId('simulation-warning').hidden=true;byId('simulation-event').textContent=analysis.event+' · '+date(analysis.start_utc)+' (Chile)';simulationOptions(byId('simulation-side'),analysis,opening.rows,baseline,baselineLabel);
    byId('simulation-side').value=baseline;byId('simulation-stake').max=available;
@@ -151,9 +151,11 @@
   }catch(error){showError('simulation-result-error',error.message);}finally{saving=false;byId('simulation-result-submit').disabled=false;}
  };
  byId('wallet-void-cancel').onclick=()=>{voidTicket=null;byId('wallet-void-dialog').close();};
+ let voiding=false;
  byId('wallet-void-confirm').onclick=async()=>{
+  if(voiding)return;voiding=true;
   try{if(!voidTicket)return;await transaction(s=>E.voidPending(s,voidTicket.id));voidTicket=null;byId('wallet-void-dialog').close();}
-  catch(error){voidTicket=null;byId('wallet-void-dialog').close();showError('wallet-error',error.message);}
+  catch(error){voidTicket=null;byId('wallet-void-dialog').close();showError('wallet-error',error.message);}finally{voiding=false;}
  };
  byId('wallet-export').onclick=async()=>{if(await refreshPrivate())download();};byId('wallet-import-backup').onclick=download;
  byId('wallet-import-open').onclick=()=>byId('wallet-import').click();
@@ -162,7 +164,8 @@
   catch(error){showError('wallet-error',error.message);}finally{event.target.value='';}
  };
  byId('wallet-import-cancel').onclick=()=>{imported=null;byId('wallet-import-dialog').close();};
- byId('wallet-import-confirm').onclick=async()=>{try{if(!imported)return;await transaction(()=>E.validate(imported),true);imported=null;byId('wallet-import-dialog').close();showError('wallet-error','');}catch(error){showError('wallet-error',error.message);}};
+ let importing=false;
+ byId('wallet-import-confirm').onclick=async()=>{if(importing)return;importing=true;try{if(!imported)return;await transaction(()=>E.validate(imported),true);imported=null;byId('wallet-import-dialog').close();showError('wallet-error','');}catch(error){showError('wallet-error',error.message);}finally{importing=false;}};
  window.Wallet={open,consume,ready:()=>Boolean(state),balance:()=>state?E.summary(state).available:null,eventStatus:(sport,eventId,startUtc)=>{if(!state)return null;const ticket=state.tickets.find(t=>t.sport===sport&&t.event_id===eventId&&(!startUtc||t.start_utc===startUtc));return ticket?ticketStatus(ticket):null;},refresh:async()=>{const ok=await refreshPrivate();if(ok)await refreshResults();}};
  window.addEventListener('focus',refreshPrivate);
  refreshPrivate();

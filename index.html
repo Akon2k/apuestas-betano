@@ -63,9 +63,9 @@
 <nav class="tabs" aria-label="Secciones">
   <button data-tab="matches" class="active" aria-pressed="true">Partidos</button>
   <button data-tab="wallet" aria-pressed="false">Cartera</button>
-  <button data-tab="history" aria-pressed="false">Historial</button>
   <button data-tab="results" aria-pressed="false">Resultados</button>
   <button data-tab="combos" aria-pressed="false">Combinadas</button>
+  <button data-tab="history" aria-pressed="false">Historial</button>
 </nav>
 
 <section id="view-matches" class="view">
@@ -102,6 +102,8 @@
       <span><b>Valor esperado (VE):</b> probabilidad estimada × cuota − 1. «Solo cuotas» indica que no hay historial suficiente y se muestra el favorito del mercado.</span>
     </div>
   </details>
+
+  <div id="candidate-bands" class="band-list" hidden></div>
 
   <div class="tablewrap">
     <table>
